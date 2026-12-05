@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { ObdSection, ObdNote } from '../store/obd-store';
 import { boardStore } from '../store/board-store';
 import type { BoardData } from '../parsers';
+import { useT } from '../i18n/react';
 
 /**
  * Renders the structured DIAGNOSIS_DATA from openboarddata.org as
@@ -25,11 +26,12 @@ export function DiagnosisNotes({
    *  net-only references work without it. */
   board: BoardData | null;
 }) {
+  const t = useT();
   if (!sections || sections.length === 0) return null;
   return (
     <div className="obd-diagnosis-notes" data-testid="obd-diagnosis-notes" style={{ marginTop: 8 }}>
       <div style={{ fontSize: 11, color: '#aaa', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
-        Repair notes
+        {t('diagnosis.notes.header', 'Repair notes')}
       </div>
       {sections.map((sec, i) => (
         <DiagnosisSectionView key={`${i}-${sec.title}`} section={sec} board={board} />
@@ -39,6 +41,7 @@ export function DiagnosisNotes({
 }
 
 function DiagnosisSectionView({ section, board }: { section: ObdSection; board: BoardData | null }) {
+  const t = useT();
   return (
     <details
       data-testid="obd-section-spoiler"
@@ -59,9 +62,9 @@ function DiagnosisSectionView({ section, board }: { section: ObdSection; board: 
           borderRadius: 4,
         }}
       >
-        {section.title || '(untitled section)'}
+        {section.title || t('diagnosis.section.untitled', '(untitled section)')}
         <span style={{ marginLeft: 6, fontSize: 10, color: '#888', fontWeight: 400 }}>
-          {section.notes.length} note{section.notes.length === 1 ? '' : 's'}
+          {t('diagnosis.section.noteCount', '{n, plural, one {# note} other {# notes}}', { n: section.notes.length })}
         </span>
       </summary>
       <div style={{ padding: '4px 8px 6px' }}>
@@ -74,10 +77,11 @@ function DiagnosisSectionView({ section, board }: { section: ObdSection; board: 
 }
 
 function DiagnosisNoteView({ note, board }: { note: ObdNote; board: BoardData | null }) {
+  const t = useT();
   return (
     <details data-testid="obd-note-spoiler" style={{ marginTop: 4 }}>
       <summary style={{ fontSize: 11, color: '#cde', cursor: 'pointer', padding: '2px 0' }}>
-        {note.title || '(untitled)'}
+        {note.title || t('diagnosis.note.untitled', '(untitled)')}
       </summary>
       <div
         style={{
@@ -147,6 +151,7 @@ export function NoteBody({ body, board, renderText }: {
 }
 
 export function NetChip({ netName }: { netName: string }) {
+  const t = useT();
   return (
     <button
       data-testid="obd-ref-net"
@@ -155,7 +160,7 @@ export function NetChip({ netName }: { netName: string }) {
         const cur = boardStore.selection.highlightedNet;
         boardStore.highlightNet(cur === netName ? null : netName);
       }}
-      title={`Highlight net ${netName}`}
+      title={t('diagnosis.netChip.title', 'Highlight net {net}', { net: netName })}
       style={{
         display: 'inline-block',
         padding: '0 6px',
@@ -184,6 +189,7 @@ export function PartChip({
   pinId?: string;
   partIdx: number | undefined;
 }) {
+  const t = useT();
   const known = partIdx !== undefined;
   return (
     <button
@@ -208,8 +214,10 @@ export function PartChip({
       disabled={!known}
       title={
         known
-          ? `Select ${partName}${pinId ? ` pin ${pinId}` : ''}`
-          : `${partName} not found in this board`
+          ? (pinId
+            ? t('diagnosis.partChip.selectPin', 'Select {part} pin {pin}', { part: partName, pin: pinId })
+            : t('diagnosis.partChip.select', 'Select {part}', { part: partName }))
+          : t('diagnosis.partChip.notFound', '{part} not found in this board', { part: partName })
       }
       style={{
         display: 'inline-block',

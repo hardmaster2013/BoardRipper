@@ -25,6 +25,7 @@ import { resizeModeStore, CONTROLS } from '../store/resize-mode-store';
 import { DEFAULTS, type RenderSettings } from '../store/render-settings';
 import { RangeControl } from './RangeControl';
 import { uiZoom } from '../store/ui-zoom';
+import { useT } from '../i18n/react';
 
 function subscribe(cb: () => void) {
   return resizeModeStore.subscribe(cb);
@@ -33,7 +34,10 @@ function subscribe(cb: () => void) {
 const toHex = (v: number) => '#' + (v & 0xffffff).toString(16).padStart(6, '0');
 
 function ControlRow({ k }: { k: keyof RenderSettings }) {
+  const t = useT();
   const def = CONTROLS[k as string];
+  const label = t(def.label);
+  const hint = t(def.hint);
   const value = resizeModeStore.valueOf(k);
   const isColor = def.type === 'color';
   const modified = resizeModeStore.isModified(k);
@@ -51,12 +55,12 @@ function ControlRow({ k }: { k: keyof RenderSettings }) {
         <span style={{ fontSize: 12, color: toggle && !on ? 'var(--text-secondary)' : undefined }}>
           {toggle ? (
             <button type="button" className="settings-label-btn" aria-pressed={on} style={{ display: 'inline', width: 'auto' }}
-              onClick={() => resizeModeStore.commitBool(k, !on)}>{def.label}</button>
-          ) : def.label}
+              onClick={() => resizeModeStore.commitBool(k, !on)}>{label}</button>
+          ) : label}
           {modified && (
             <span
               data-testid="resize-modified-dot"
-              title="Changed from the default"
+              title={t('resizePopup.row.modifiedTitle', 'Changed from the default')}
               style={{ color: 'var(--accent-text)', marginLeft: 4 }}
             >
               •
@@ -79,41 +83,47 @@ function ControlRow({ k }: { k: keyof RenderSettings }) {
             onChange={(e) => resizeModeStore.commit(k, parseInt(e.target.value.slice(1), 16))}
             style={{ flex: 1, height: 26, padding: 0, border: '1px solid var(--border)', borderRadius: 5, background: 'transparent', cursor: 'pointer' }}
           />
-          <button onClick={() => resizeModeStore.reset(k)} style={btnStyle} title="Reset to default">⟲</button>
+          <button onClick={() => resizeModeStore.reset(k)} style={btnStyle} title={t('resizePopup.row.resetColorTitle', 'Reset to default')}>⟲</button>
         </div>
       ) : (
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3 }}>
-          <button onClick={() => resizeModeStore.nudge(k, -1)} style={btnStyle} title={`− ${def.step}`}>−</button>
-          <div style={{ flex: 1 }} title={toggle ? 'Click the thumb or the name to turn on/off · drag to set · double-click the track to reset' : 'Drag to set · double-click to reset to default'}>
+          <button onClick={() => resizeModeStore.nudge(k, -1)} style={btnStyle} title={t('resizePopup.row.decreaseTitle', '− {step}', { step: def.step })}>−</button>
+          <div
+            style={{ flex: 1 }}
+            title={toggle
+              ? t('resizePopup.row.sliderHintToggle', 'Click the thumb or the name to turn on/off · drag to set · double-click the track to reset')
+              : t('resizePopup.row.sliderHint', 'Drag to set · double-click to reset to default')}
+          >
             <RangeControl
               value={value} min={def.min} max={def.max} step={def.step}
               onChange={(v) => resizeModeStore.commit(k, v)}
               on={toggle ? on : undefined}
               onToggle={toggle ? (next) => resizeModeStore.commitBool(k, next) : undefined}
               defaultValue={DEFAULTS[k] as number}
-              ariaLabel={def.label}
+              ariaLabel={label}
               testId={`resize-range-${String(k)}`}
             />
           </div>
-          <button onClick={() => resizeModeStore.nudge(k, 1)} style={btnStyle} title={`+ ${def.step}`}>+</button>
+          <button onClick={() => resizeModeStore.nudge(k, 1)} style={btnStyle} title={t('resizePopup.row.increaseTitle', '+ {step}', { step: def.step })}>+</button>
           {modified && (
             <button
               data-testid="resize-row-reset"
               onClick={() => resizeModeStore.reset(k)}
               style={btnStyle}
-              title={`Reset ${def.label} to its default (${DEFAULTS[k] as number})`}
+              title={t('resizePopup.row.resetRowTitle', 'Reset {label} to its default ({value})', { label, value: DEFAULTS[k] as number })}
             >
               ⟲
             </button>
           )}
         </div>
       )}
-      <div style={{ fontSize: 10.5, opacity: 0.6, marginTop: 2, lineHeight: 1.3 }}>{def.hint}</div>
+      <div style={{ fontSize: 10.5, opacity: 0.6, marginTop: 2, lineHeight: 1.3 }}>{hint}</div>
     </div>
   );
 }
 
 export function ResizePopup() {
+  const t = useT();
   const snap = useSyncExternalStore(subscribe, () => resizeModeStore.snapshot());
   const ref = useRef<HTMLDivElement>(null);
   const popup = snap.popup;
@@ -125,11 +135,11 @@ export function ResizePopup() {
       if (ref.current && !ref.current.contains(e.target as Node)) resizeModeStore.close();
     };
     document.addEventListener('keydown', onKey);
-    const t = setTimeout(() => document.addEventListener('mousedown', onDown), 0);
+    const timer = setTimeout(() => document.addEventListener('mousedown', onDown), 0);
     return () => {
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('mousedown', onDown);
-      clearTimeout(t);
+      clearTimeout(timer);
     };
   }, [popup]);
 
@@ -161,7 +171,7 @@ export function ResizePopup() {
       }}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <strong style={{ fontSize: 13, color: 'var(--accent)' }}>{popup.title}</strong>
+        <strong style={{ fontSize: 13, color: 'var(--accent)' }}>{t(popup.title)}</strong>
         {popup.context && (
           <span style={{ color: 'var(--text-secondary)', fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 150 }}>
             {popup.context}
@@ -177,7 +187,9 @@ export function ResizePopup() {
         color: 'var(--text-secondary)', fontSize: 11,
       }}>
         <span style={{ opacity: 0.8 }}>
-          {groupModified ? 'Changed — saved for every board' : 'Saved for every board'}
+          {groupModified
+            ? t('resizePopup.footer.changed', 'Changed — saved for every board')
+            : t('resizePopup.footer.saved', 'Saved for every board')}
         </span>
         <button
           data-testid="resize-reset-all"
@@ -191,9 +203,11 @@ export function ResizePopup() {
             textDecoration: groupModified ? 'underline' : 'none',
             whiteSpace: 'nowrap', flex: 'none',
           }}
-          title={groupModified ? 'Put every handle here back to its default' : 'Nothing here has been changed'}
+          title={groupModified
+            ? t('resizePopup.footer.resetAllTitleActive', 'Put every handle here back to its default')
+            : t('resizePopup.footer.resetAllTitleInactive', 'Nothing here has been changed')}
         >
-          Reset all
+          {t('resizePopup.footer.resetAll', 'Reset all')}
         </button>
       </div>
     </div>,

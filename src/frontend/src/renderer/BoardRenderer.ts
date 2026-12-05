@@ -68,6 +68,7 @@ export function viewsOverlap(a: BoardCamera, b: BoardCamera, sw: number, sh: num
 }
 import { getFormat } from '../parsers/registry';
 import { log } from '../store/log-store';
+import { t, msg, type MessageRef } from '../i18n';
 import { ensurePdfPanel } from '../store/dockview-api';
 import { fileInputRefs } from '../store/file-inputs';
 import { obdNetIndex, obdBoardNumberFor, obdStore } from '../store/obd-store';
@@ -2554,7 +2555,7 @@ export class BoardRenderer {
     this.perfToggleBtn = document.createElement('button');
     this.perfToggleBtn.className = 'board-perf-toggle';
     this.perfToggleBtn.textContent = 'i';
-    this.perfToggleBtn.title = 'Toggle performance overlay';
+    this.perfToggleBtn.title = t('boardRenderer.perf.toggleTitle', 'Toggle performance overlay');
     this.perfToggleBtnHandler = () => {
       // Write to the shared setting — settings subscriber syncs perfVisible on
       // every BoardRenderer so the canvas "i" button and the
@@ -2606,6 +2607,18 @@ export class BoardRenderer {
     this.hudEl.textContent = `${zoom}% · ${fps} fps${sceneText}`;
   }
 
+  /** What limits the frame rate while the board is moving, shown in the perf overlay. */
+  private static readonly PERF_VERDICT = {
+    keepingUp: msg('boardRenderer.perf.verdictKeepingUp', 'keeping up'),
+    cpuBound: msg('boardRenderer.perf.verdictCpuBound', 'CPU-bound (JS)'),
+    gpuBound: msg('boardRenderer.perf.verdictGpuBound', 'GPU/compositor-bound'),
+  };
+  /** Antialiasing state shown in the perf overlay's setup line. */
+  private static readonly PERF_MSAA = {
+    on: msg('boardRenderer.perf.msaaOn', 'MSAA'),
+    off: msg('boardRenderer.perf.msaaOff', 'no MSAA'),
+  };
+
   /** Flush perf accumulators and update the perf overlay DOM */
   private flushPerfOverlay() {
     if (!this.perfOverlayEl || !this.perfVisible) return;
@@ -2627,9 +2640,9 @@ export class BoardRenderer {
     // Text fast mode: the BitmapText caches are empty, so source the counts from
     // the overlay's last draw (visible/total across both sides) instead.
     const overlayActive = this.textFastMode && !!this.activeScene?.labelModel;
-    const labelLine = overlayActive
-      ? `\noverlay labels: ${this.textFastMode!.lastCounts.visible}/${this.textFastMode!.lastCounts.total}`
-      : `\npart labels: ${partVis}/${partTotal}` + ` | pin labels: ${pinVis}/${pinTotal}`;
+    const labelLine = '\n' + (overlayActive
+      ? t('boardRenderer.perf.overlayLabels', 'overlay labels: {visible}/{total}', { visible: this.textFastMode!.lastCounts.visible, total: this.textFastMode!.lastCounts.total })
+      : t('boardRenderer.perf.partPinLabels', 'part labels: {partVis}/{partTotal} | pin labels: {pinVis}/{pinTotal}', { partVis, partTotal, pinVis, pinTotal }));
 
     const f = (ms: number) => ms < 0.01 ? '0' : ms.toFixed(2);
     const d = this.perfDisplay;
@@ -2638,23 +2651,27 @@ export class BoardRenderer {
     let boundLine = '';
     if (dr.intervalN >= 5) {
       const js = dr.js / dr.n, iv = dr.interval / dr.intervalN;
-      const verdict = iv < 20 ? 'keeping up'
-        : js > iv * 0.6 ? 'CPU-bound (JS)'
-        : 'GPU/compositor-bound';
-      boundLine = `\nmoving: ${Math.round(1000 / iv)} fps · js ${js.toFixed(1)} of ${iv.toFixed(1)} ms → ${verdict}`;
+      const verdictRef = iv < 20 ? BoardRenderer.PERF_VERDICT.keepingUp
+        : js > iv * 0.6 ? BoardRenderer.PERF_VERDICT.cpuBound
+        : BoardRenderer.PERF_VERDICT.gpuBound;
+      boundLine = '\n' + t('boardRenderer.perf.moving', 'moving: {fps} fps · js {js} of {iv} ms → {verdict}', {
+        fps: Math.round(1000 / iv), js: js.toFixed(1), iv: iv.toFixed(1), verdict: t(verdictRef),
+      });
     }
     this.perfDrawn = { n: 0, js: 0, interval: 0, intervalN: 0, lastDrewAt: dr.lastDrewAt };
     const rr = this.app.renderer as unknown as { name?: string; resolution: number };
     const s = renderSettingsStore.settings;
-    const setupLine = `\n${rr.name ?? '?'} · ${rr.resolution}× · ${s.boardAntialiasing ? 'MSAA' : 'no MSAA'} · ` +
-      `cap ${this.app.ticker.maxFPS || 'none'} · corners ${s.traceCorners}`;
-    this.perfOverlayEl.textContent =
-      `frame: ${f(d.frame)}ms` +
-      ` | lod: ${f(d.lod)}ms` +
-      ` | sel: ${f(d.selection)}ms` +
-      ` | net: ${f(d.netLines)}ms` +
-      ` | render (CPU): ${f(d.gpuRender)}ms` +
-      labelLine + boundLine + setupLine;
+    const setupLine = '\n' + t('boardRenderer.perf.setup', '{renderer} · {resolution}× · {msaa} · cap {cap} · corners {corners}', {
+      renderer: rr.name ?? '?',
+      resolution: rr.resolution,
+      msaa: t(s.boardAntialiasing ? BoardRenderer.PERF_MSAA.on : BoardRenderer.PERF_MSAA.off),
+      cap: this.app.ticker.maxFPS || t('boardRenderer.perf.capNone', 'none'),
+      corners: s.traceCorners,
+    });
+    const summaryLine = t('boardRenderer.perf.summary', 'frame: {frame}ms | lod: {lod}ms | sel: {sel}ms | net: {net}ms | render (CPU): {gpu}ms', {
+      frame: f(d.frame), lod: f(d.lod), sel: f(d.selection), net: f(d.netLines), gpu: f(d.gpuRender),
+    });
+    this.perfOverlayEl.textContent = summaryLine + labelLine + boundLine + setupLine;
     this.perfOverlayEl.style.display = '';
   }
 
@@ -3450,7 +3467,12 @@ export class BoardRenderer {
       // here; pushing detail here gives the user the actual buildBoardScene
       // cost broken out from the rest of the phase (panel mount, GPU upload).
       void import('../store/load-progress-store').then(({ loadProgressStore }) => {
-        loadProgressStore.pushLog(`buildBoardScene: ${elapsed}ms (${board.parts.length} parts, ${(graph.topLabels.length + graph.bottomLabels.length).toLocaleString()} labels, ${board.surfaces?.length ?? 0} surfaces)`);
+        loadProgressStore.pushLog(t('boardRenderer.progress.buildSceneLog', 'buildBoardScene: {ms}ms ({parts} parts, {labels} labels, {surfaces} surfaces)', {
+          ms: elapsed,
+          parts: board.parts.length,
+          labels: (graph.topLabels.length + graph.bottomLabels.length).toLocaleString(),
+          surfaces: board.surfaces?.length ?? 0,
+        }));
       });
 
       // Debug vertex overlay (toggled in settings)

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { fmtVersion } from '../store/update-store';
 import { ReleaseNotes } from './ReleaseNotes';
+import { useT } from '../i18n/react';
 
 /** The desktop app's version badge. Same look as the Docker build's
  *  UpdateBadge, but the state comes from the Electron main process
@@ -25,6 +26,7 @@ function fmtMB(bytes: number): string {
 }
 
 export function DesktopUpdateBadge() {
+  const t = useT();
   const state = useDesktopUpdateState();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -50,14 +52,14 @@ export function DesktopUpdateBadge() {
   const latestV = fmtVersion(latest?.version);
 
   const badgeText = busy
-    ? (phase === 'staging' ? 'Preparing…' : `${pct}%`)
-    : phase === 'ready' ? 'Restart' : null;
+    ? (phase === 'staging' ? t('updateBadge.badge.preparing', 'Preparing…') : `${pct}%`)
+    : phase === 'ready' ? t('updateBadge.badge.restart', 'Restart') : null;
 
   const title = phase === 'ready'
-    ? `${latestV} is ready — restart to install`
-    : busy ? `Downloading ${latestV}`
-    : highlight ? `Update available: ${latestV}`
-    : `${fmtVersion(state.current)} — click to check`;
+    ? t('updateBadge.title.ready', '{version} is ready — restart to install', { version: latestV })
+    : busy ? t('updateBadge.title.downloading', 'Downloading {version}', { version: latestV })
+    : highlight ? t('updateBadge.title.available', 'Update available: {version}', { version: latestV })
+    : t('updateBadge.title.current', '{version} — click to check', { version: fmtVersion(state.current) });
 
   return (
     <div className="update-badge-wrap" ref={ref}>
@@ -77,7 +79,7 @@ export function DesktopUpdateBadge() {
             ? (
               <span className="update-badge-swap" aria-hidden="true">
                 <span className="swap-version">{latestV}</span>
-                <span className="swap-word">Update</span>
+                <span className="swap-word">{t('updateBadge.badge.updateWord', 'Update')}</span>
               </span>
             )
             : <span>{fmtVersion(state.current)}</span>}
@@ -87,7 +89,7 @@ export function DesktopUpdateBadge() {
         <div className="update-dropdown" data-testid="update-dropdown">
           <div className="update-dropdown-header">
             <div className="update-dropdown-header-main">
-              <span>{offered ? (phase === 'ready' ? 'Update ready' : 'Update available') : fmtVersion(state.current)}</span>
+              <span>{offered ? (phase === 'ready' ? t('updateBadge.dropdown.updateReady', 'Update ready') : t('updateBadge.dropdown.updateAvailable', 'Update available')) : fmtVersion(state.current)}</span>
               {offered && <span className="update-dropdown-version-tag">{latestV}</span>}
             </div>
             <button className="update-dropdown-close" onClick={() => setOpen(false)}>x</button>
@@ -95,7 +97,7 @@ export function DesktopUpdateBadge() {
 
           {offered && latest?.notes && (
             <details className="update-dropdown-notes" data-testid="update-whats-new">
-              <summary>{`What's new in ${latestV}`}</summary>
+              <summary>{t('updateBadge.notes.whatsNew', "What's new in {version}", { version: latestV })}</summary>
               <div className="update-dropdown-body">
                 <ReleaseNotes notes={latest.notes} />
               </div>
@@ -103,57 +105,57 @@ export function DesktopUpdateBadge() {
           )}
 
           {phase === 'checking' && (
-            <div className="update-dropdown-body"><p>Checking for updates…</p></div>
+            <div className="update-dropdown-body"><p>{t('updateBadge.status.checking', 'Checking for updates…')}</p></div>
           )}
           {phase === 'idle' && (
-            <div className="update-dropdown-body"><p>You are on the latest version.</p></div>
+            <div className="update-dropdown-body"><p>{t('updateBadge.status.upToDate', 'You are on the latest version.')}</p></div>
           )}
           {phase === 'error' && (
             <div className="update-dropdown-body" data-testid="update-error">
-              <p>The last update attempt failed.</p>
+              <p>{t('updateBadge.status.failed', 'The last update attempt failed.')}</p>
               <p className="update-progress-error">{state.error}</p>
             </div>
           )}
           {busy && (
             <div className="update-dropdown-body" data-testid="update-progress">
-              <p>{phase === 'staging' ? 'Verifying and unpacking…' : `Downloading ${latestV}…`}</p>
+              <p>{phase === 'staging' ? t('updateBadge.status.verifying', 'Verifying and unpacking…') : t('updateBadge.status.downloading', 'Downloading {version}…', { version: latestV })}</p>
               <div className="update-dropdown-meter"><div style={{ width: `${phase === 'staging' ? 100 : pct}%` }} /></div>
               {progress && phase === 'downloading' && (
-                <p className="update-dropdown-version">{`${fmtMB(progress.received)} of ${fmtMB(progress.total)}`}</p>
+                <p className="update-dropdown-version">{t('updateBadge.status.progress', '{received} of {total}', { received: fmtMB(progress.received), total: fmtMB(progress.total) })}</p>
               )}
             </div>
           )}
           {phase === 'ready' && (
             <div className="update-dropdown-body">
-              <p>Downloaded and verified. It installs when BoardRipper quits; restart now to use it.</p>
+              <p>{t('updateBadge.status.ready', 'Downloaded and verified. It installs when BoardRipper quits; restart now to use it.')}</p>
             </div>
           )}
           {phase === 'manual' && (
             <div className="update-dropdown-body" data-testid="update-manual">
-              <p>{`Downloaded and verified, but it cannot be installed automatically because ${state.manualReason}.`}</p>
-              <p>Replace the app with the one in the downloaded zip.</p>
+              <p>{t('updateBadge.status.manual', 'Downloaded and verified, but it cannot be installed automatically because {reason}.', { reason: state.manualReason })}</p>
+              <p>{t('updateBadge.status.manualHint', 'Replace the app with the one in the downloaded zip.')}</p>
             </div>
           )}
 
           <div className="update-dropdown-actions">
             {phase === 'available' && (
               <button className="update-dropdown-btn" data-testid="update-install" onClick={() => void api.install()}>
-                Download &amp; Install
+                {t('updateBadge.action.install', 'Download & Install')}
               </button>
             )}
             {phase === 'ready' && (
               <button className="update-dropdown-btn" data-testid="update-restart" onClick={() => void api.restart()}>
-                Restart Now
+                {t('updateBadge.action.restartNow', 'Restart Now')}
               </button>
             )}
             {phase === 'manual' && (
               <button className="update-dropdown-btn" onClick={() => void api.reveal()}>
-                Show Download
+                {t('updateBadge.action.showDownload', 'Show Download')}
               </button>
             )}
             {phase === 'error' && (
               <button className="update-dropdown-btn" onClick={() => void api.check()}>
-                Check Again
+                {t('updateBadge.action.checkAgain', 'Check Again')}
               </button>
             )}
             <div className="update-dropdown-actions-right">
@@ -163,7 +165,7 @@ export function DesktopUpdateBadge() {
                   href={latest.notes_url}
                   onClick={(e) => { e.preventDefault(); void api.openNotes(); }}
                 >
-                  Release notes ↗
+                  {t('updateBadge.action.releaseNotes', 'Release notes ↗')}
                 </a>
               )}
               {phase === 'available' && state.skipped !== latest?.version && (
@@ -173,7 +175,7 @@ export function DesktopUpdateBadge() {
                   data-testid="update-skip"
                   onClick={(e) => { e.preventDefault(); void api.skip(); }}
                 >
-                  Skip this version
+                  {t('updateBadge.action.skip', 'Skip this version')}
                 </a>
               )}
               <span className="update-dropdown-version">

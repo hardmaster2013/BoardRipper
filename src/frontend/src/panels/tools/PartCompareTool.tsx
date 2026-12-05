@@ -25,6 +25,8 @@ import {
   type AlignMode, type CompareResult, type NameMatch, type PinDiffRow,
   type PinDiffStatus, type ResolvedAlignMode,
 } from '../../store/part-compare';
+import { msg, type MessageRef } from '../../i18n';
+import { useT } from '../../i18n/react';
 
 /** Sidebar width at which the two sides get their own columns. */
 const WIDE_PX = 520;
@@ -33,24 +35,24 @@ const WIDE_PX = 520;
  *  copy button are the way through it. */
 const ROW_CAP = 600;
 
-const STATUS_TITLE: Record<PinDiffStatus, string> = {
-  same: 'Same net name',
-  renamed: 'Different name, identical neighbours — a rename, not a rewiring',
-  similar: 'Different name, mostly the same neighbours',
-  partial: 'The two names share most of their text — the same net spelled differently',
-  bulk: 'Both sides are ground/power rails of comparable size',
-  differs: 'Different net, and the neighbours differ too',
-  'only-a': 'This pin exists only on board A',
-  'only-b': 'This pin exists only on board B',
-  nc: 'Unconnected on both sides',
+const STATUS_TITLE: Record<PinDiffStatus, MessageRef> = {
+  same: msg('partCompare.status.same', 'Same net name'),
+  renamed: msg('partCompare.status.renamed', 'Different name, identical neighbours — a rename, not a rewiring'),
+  similar: msg('partCompare.status.similar', 'Different name, mostly the same neighbours'),
+  partial: msg('partCompare.status.partial', 'The two names share most of their text — the same net spelled differently'),
+  bulk: msg('partCompare.status.bulk', 'Both sides are ground/power rails of comparable size'),
+  differs: msg('partCompare.status.differs', 'Different net, and the neighbours differ too'),
+  'only-a': msg('partCompare.status.onlyA', 'This pin exists only on board A'),
+  'only-b': msg('partCompare.status.onlyB', 'This pin exists only on board B'),
+  nc: msg('partCompare.status.nc', 'Unconnected on both sides'),
 };
 
-const MODE_LABEL: Record<AlignMode, string> = {
-  auto: 'Auto',
-  name: 'Pin name',
-  number: 'Pin number',
-  order: 'File order',
-  geometry: 'Geometry',
+const MODE_LABEL: Record<AlignMode, MessageRef> = {
+  auto: msg('partCompare.mode.auto', 'Auto'),
+  name: msg('partCompare.mode.name', 'Pin name'),
+  number: msg('partCompare.mode.number', 'Pin number'),
+  order: msg('partCompare.mode.order', 'File order'),
+  geometry: msg('partCompare.mode.geometry', 'Geometry'),
 };
 
 function shortName(fileName: string): string {
@@ -66,7 +68,8 @@ function shortName(fileName: string): string {
  * which is exactly the character or two that actually differ.
  */
 function NetName({ text, match, side }: { text: string; match?: NameMatch; side: 'a' | 'b' }) {
-  if (!text) return <span className="pc-net-text">n/c</span>;
+  const t = useT();
+  if (!text) return <span className="pc-net-text">{t('partCompare.net.nc', 'n/c')}</span>;
   const start = side === 'a' ? match?.aStart : match?.bStart;
   const len = match?.length ?? 0;
   if (start == null || len <= 0 || start + len > text.length) {
@@ -84,6 +87,7 @@ function NetName({ text, match, side }: { text: string; match?: NameMatch; side:
 // ── Component lookup ──────────────────────────────────────────────────────
 
 function PartPicker({ which }: { which: 'a' | 'b' }) {
+  const t = useT();
   const state = usePartCompare();
   const { tabs } = useBoardStore();
   const ref = state[which];
@@ -130,7 +134,7 @@ function PartPicker({ which }: { which: 'a' | 'b' }) {
         ref={inputRef}
         className="part-compare-input"
         data-testid={`compare-part-${which}`}
-        placeholder={resolved ? 'Component…' : 'Pick a board first'}
+        placeholder={resolved ? t('partCompare.part.placeholder', 'Component…') : t('partCompare.part.pickBoardFirst', 'Pick a board first')}
         disabled={!resolved}
         value={value}
         onChange={e => { setQuery(e.target.value); setOpen(true); }}
@@ -145,7 +149,9 @@ function PartPicker({ which }: { which: 'a' | 'b' }) {
         className={`part-compare-pincount${found ? '' : ' missing'}`}
         data-testid={`compare-pins-${which}`}
       >
-        {found ? `${found.pins.length} pins` : (ref?.partName ? 'not on this board' : '')}
+        {found
+          ? t('partCompare.part.pinCount', '{n, plural, one {# pin} other {# pins}}', { n: found.pins.length })
+          : (ref?.partName ? t('partCompare.part.notOnBoard', 'not on this board') : '')}
       </span>
       {open && matches.length > 0 && (
         <div className="part-compare-suggest" data-testid={`compare-suggest-${which}`}>
@@ -165,9 +171,10 @@ function PartPicker({ which }: { which: 'a' | 'b' }) {
 }
 
 function BoardPicker({ which }: { which: 'a' | 'b' }) {
+  const t = useT();
   const state = usePartCompare();
   const { tabs } = useBoardStore();
-  const loaded = tabs.filter(t => t.board !== null);
+  const loaded = tabs.filter(tab => tab.board !== null);
   const ref = state[which];
 
   return (
@@ -181,9 +188,9 @@ function BoardPicker({ which }: { which: 'a' | 'b' }) {
         else partCompareStore.setBoard(which, Number(v));
       }}
     >
-      <option value="">— pick a board —</option>
-      {loaded.map(t => (
-        <option key={t.id} value={t.id}>{shortName(t.fileName)}</option>
+      <option value="">{t('partCompare.board.pickPlaceholder', '— pick a board —')}</option>
+      {loaded.map(tab => (
+        <option key={tab.id} value={tab.id}>{shortName(tab.fileName)}</option>
       ))}
     </select>
   );
@@ -192,6 +199,7 @@ function BoardPicker({ which }: { which: 'a' | 'b' }) {
 // ── The tool ──────────────────────────────────────────────────────────────
 
 export function PartCompareTool() {
+  const t = useT();
   const state = usePartCompare();
   // Subscribed so the comparison re-runs when a board finishes loading or a
   // tab closes underneath us. `tabs` doubles as the memo key for `resolveSide`,
@@ -214,7 +222,7 @@ export function PartCompareTool() {
   // comparison on offer, so the pickers start filled in. In an effect rather
   // than at render time because it writes to a store other components read.
   const loadedIds = useMemo(
-    () => tabs.filter(t => t.board !== null).map(t => t.id),
+    () => tabs.filter(tab => tab.board !== null).map(tab => tab.id),
     [tabs],
   );
   useEffect(() => {
@@ -289,7 +297,7 @@ export function PartCompareTool() {
         <button
           className="part-compare-swap"
           data-testid="compare-swap"
-          title="Swap the two sides"
+          title={t('partCompare.swap.title', 'Swap the two sides')}
           onClick={() => partCompareStore.swap()}
         >⇄</button>
         <div className="part-compare-side">
@@ -301,8 +309,7 @@ export function PartCompareTool() {
 
       {!result && (
         <div className="part-compare-empty" data-testid="compare-empty">
-          Pick a board and a component on each side. Right-clicking a component
-          on the board fills both sides in with the same refdes.
+          {t('partCompare.empty.hint', 'Pick a board and a component on each side. Right-clicking a component on the board fills both sides in with the same refdes.')}
         </div>
       )}
 
@@ -326,12 +333,12 @@ export function PartCompareTool() {
             ))}
             {rows.length === 0 && (
               <div className="part-compare-empty">
-                No differences — every matched pin agrees.
+                {t('partCompare.rows.noDiffs', 'No differences — every matched pin agrees.')}
               </div>
             )}
             {capped && (
               <div className="part-compare-note">
-                Showing {ROW_CAP} of {visibleRows.length} rows. Use Copy for the full list.
+                {t('partCompare.rows.capNote', 'Showing {cap} of {total} rows. Use Copy for the full list.', { cap: ROW_CAP, total: visibleRows.length })}
               </div>
             )}
           </div>
@@ -350,49 +357,49 @@ function Summary({
   visible: number;
   onCopy: () => void;
 }) {
+  const t = useT();
   const state = usePartCompare();
   const { alignment, counts } = result;
   const pct = (x: number) => `${Math.round(x * 100)}%`;
 
   const bits: string[] = [];
-  if (counts.differs) bits.push(`${counts.differs} differ`);
-  if (counts['only-a']) bits.push(`${counts['only-a']} only in A`);
-  if (counts['only-b']) bits.push(`${counts['only-b']} only in B`);
-  if (counts.renamed) bits.push(`${counts.renamed} renamed`);
-  if (counts.similar) bits.push(`${counts.similar} similar`);
-  if (counts.partial) bits.push(`${counts.partial} partial`);
+  if (counts.differs) bits.push(t('partCompare.summary.differsCount', '{n} differ', { n: counts.differs }));
+  if (counts['only-a']) bits.push(t('partCompare.summary.onlyACount', '{n} only in A', { n: counts['only-a'] }));
+  if (counts['only-b']) bits.push(t('partCompare.summary.onlyBCount', '{n} only in B', { n: counts['only-b'] }));
+  if (counts.renamed) bits.push(t('partCompare.summary.renamedCount', '{n} renamed', { n: counts.renamed }));
+  if (counts.similar) bits.push(t('partCompare.summary.similarCount', '{n} similar', { n: counts.similar }));
+  if (counts.partial) bits.push(t('partCompare.summary.partialCount', '{n} partial', { n: counts.partial }));
 
   return (
     <div className="part-compare-summary">
       <div className="part-compare-headline" data-testid="compare-headline">
         <strong data-testid="compare-difference-count">{result.differences}</strong>
-        {result.differences === 1 ? ' difference' : ' differences'}
+        {t('partCompare.summary.headline', ' {n, plural, one {difference} other {differences}}', { n: result.differences })}
         {bits.length > 0 && <span className="part-compare-bits"> · {bits.join(' · ')}</span>}
       </div>
 
       <div className="part-compare-align" data-testid="compare-alignment">
-        {alignment.matched} of {result.rows.length} rows matched via{' '}
-        <em>{MODE_LABEL[alignment.mode as ResolvedAlignMode]}</em>
+        {t('partCompare.align.matchedPrefix', '{matched} of {total} rows matched via', { matched: alignment.matched, total: result.rows.length })}{' '}
+        <em>{t(MODE_LABEL[alignment.mode as ResolvedAlignMode])}</em>
         {alignment.transform ? ` (${alignment.transform})` : ''}
         {result.candidates[0] && (
           <span className="part-compare-evidence">
-            {' '}· nets agree {pct(result.candidates[0].netAgree)}
-            , positions {pct(result.candidates[0].geomAgree)}
+            {t('partCompare.align.evidence', ' · nets agree {netPct}, positions {geomPct}', {
+              netPct: pct(result.candidates[0].netAgree),
+              geomPct: pct(result.candidates[0].geomAgree),
+            })}
           </span>
         )}
       </div>
 
       {alignment.ambiguous && (
         <div className="part-compare-warn" data-testid="compare-ambiguous">
-          This package is symmetric and the net names give no clue which way
-          round it sits — the pairing is a guess. Check it, or pin an alignment
-          mode below.
+          {t('partCompare.warn.ambiguous', 'This package is symmetric and the net names give no clue which way round it sits — the pairing is a guess. Check it, or pin an alignment mode below.')}
         </div>
       )}
       {result.sizeMismatch && (
         <div className="part-compare-warn" data-testid="compare-size-mismatch">
-          The two footprints are very different sizes — these are probably not
-          the same package.
+          {t('partCompare.warn.sizeMismatch', 'The two footprints are very different sizes — these are probably not the same package.')}
         </div>
       )}
 
@@ -404,21 +411,21 @@ function Summary({
             checked={state.onlyDiffs}
             onChange={e => partCompareStore.setOnlyDiffs(e.target.checked)}
           />
-          only differences
+          {t('partCompare.controls.onlyDiffs', 'only differences')}
         </label>
         <select
           className="part-compare-mode"
           data-testid="compare-mode"
           value={state.mode}
           onChange={e => partCompareStore.setMode(e.target.value as AlignMode)}
-          title="How pins are paired up. Auto ranks every strategy by how well it explains the nets and the pad positions."
+          title={t('partCompare.controls.modeTitle', 'How pins are paired up. Auto ranks every strategy by how well it explains the nets and the pad positions.')}
         >
           {(['auto', 'name', 'number', 'order', 'geometry'] as AlignMode[]).map(m => {
             const cand = result.candidates.find(c => c.mode === m);
             const unavailable = m !== 'auto' && !cand;
             return (
               <option key={m} value={m} disabled={unavailable}>
-                {MODE_LABEL[m]}{unavailable ? ' (n/a)' : ''}
+                {t(MODE_LABEL[m])}{unavailable ? t('partCompare.controls.notAvailable', ' (n/a)') : ''}
               </option>
             );
           })}
@@ -428,13 +435,12 @@ function Summary({
           data-testid="compare-highlight"
           aria-pressed={state.highlight}
           onClick={() => partCompareStore.toggleHighlight()}
-          title={'Outline this component on the board and mark every pin that is not a plain match — '
-               + 'red where the boards disagree, amber where the net is the same one named differently.'}
+          title={t('partCompare.controls.highlightTitle', 'Outline this component on the board and mark every pin that is not a plain match — red where the boards disagree, amber where the net is the same one named differently.')}
         >
-          {state.highlight ? '◉' : '○'} Highlight on board
+          {state.highlight ? '◉' : '○'} {t('partCompare.controls.highlightLabel', 'Highlight on board')}
         </button>
         <button className="part-compare-copy" data-testid="compare-copy" onClick={onCopy}>
-          Copy {visible}
+          {t('partCompare.controls.copyLabel', 'Copy {n}', { n: visible })}
         </button>
       </div>
     </div>
@@ -452,6 +458,7 @@ function Row({
   onPick: (r: PinDiffRow) => void;
   onJump: (which: 'a' | 'b', r: PinDiffRow) => void;
 }) {
+  const t = useT();
   const net = (which: 'a' | 'b') => {
     const s = which === 'a' ? row.a : row.b;
     if (s == null) return <span className="pc-net-text pc-absent">—</span>;
@@ -461,8 +468,9 @@ function Row({
   const badge = (
     <span
       className={`part-compare-badge s-${row.status}`}
-      title={(row.nameReason || STATUS_TITLE[row.status]) + (row.similarity != null
-        ? ` (${Math.round(row.similarity * 100)}% shared neighbours)` : '')}
+      title={(row.nameReason || t(STATUS_TITLE[row.status])) + (row.similarity != null
+        ? t('partCompare.row.sharedNeighbours', ' ({pct}% shared neighbours)', { pct: Math.round(row.similarity * 100) })
+        : '')}
       data-status={row.status}
     >
       {statusSymbol(row.status)}

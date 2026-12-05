@@ -3,6 +3,7 @@ import { log } from './log-store';
 import { setThemeOverridesProvider, renderSettingsStore } from './render-settings';
 import type { RenderSettings } from './render-settings';
 import { hexToInt } from './color-math';
+import { msg, type MessageRef } from '../i18n';
 import {
   shadeToward,
   pickAccentFg,
@@ -21,6 +22,16 @@ export { lightenHex, darkenHex, shadeToward, pickAccentFg, pickTextColors, hexTo
  */
 export interface Theme {
   id: string;
+  /** Not translated (i18n review, 2026-12-04): these are proper/brand names
+   *  for a colour scheme — "BoardRipper Default" is the app's own name,
+   *  "Landrex Classic" and "Atari (light)" name the specific real-world
+   *  products they emulate, and "Dark"/"Light"/"Custom" sit in the same
+   *  one picker list as those — a code-editor theme list ("Dracula",
+   *  "Nord", "Solarized") is the model: every entry in that kind of list
+   *  reads as an identity, not a description, so the list stays consistent
+   *  (and a user's "switch to Dark" lines up with a screenshot or a support
+   *  thread regardless of UI language). Contrast ACCENT_PRESETS below,
+   *  which names plain colours ("Hot magenta") and IS translated. */
   label: string;
 
   /** UI chrome — drives CSS custom properties on document.documentElement. */
@@ -429,23 +440,30 @@ export function applyUiScaleToDOM(scale: number) {
  * 1000logos.net, logodesignlove.com, AtariAge forums (rainbow cartridge
  * variants), Wikipedia (Atari, Inc. + Atari 2600 articles).
  */
-export const ACCENT_PRESETS: ReadonlyArray<{ hex: string; label: string }> = [
-  { hex: '#4a9eff', label: 'BoardRipper default' },
+/** `label`s are `MessageRef`s — this is a module-level registry, so it
+ *  cannot call `t()`; the consuming component (TokenPickerBlock in
+ *  SettingsPanel.tsx, UiPickerRow in HomeBackdrop.tsx) resolves each ref
+ *  with `t(ref)` at render time. These are descriptive swatch-colour names
+ *  (a colour-picker preset), not brand/proper names, so — unlike the THEMES
+ *  labels below — they are translated. "ATARI"/"Pantone" stay as proper
+ *  nouns inside the translated string; that is a translator convention. */
+export const ACCENT_PRESETS: ReadonlyArray<{ hex: string; label: MessageRef }> = [
+  { hex: '#4a9eff', label: msg('themes.accent.default', 'BoardRipper default') },
   // Pantone Bright Red C — the canonical post-2002 Atari Fuji red.
-  { hex: '#e5141e', label: 'ATARI Red (Pantone Bright Red C)' },
+  { hex: '#e5141e', label: msg('themes.accent.atariRed', 'ATARI Red (Pantone Bright Red C)') },
   // Atari 2600 silver-label rainbow stripe (1983) — five-bar packaging
   // palette also used on "long/short rainbow" 2600 consoles. Sampled from
   // the cartridge label artwork; values are commonly-cited reproductions.
-  { hex: '#4faf4a', label: 'Atari rainbow — green' },
-  { hex: '#f4e325', label: 'Atari rainbow — yellow' },
-  { hex: '#fe8b1f', label: 'Atari rainbow — orange' },
-  { hex: '#ed3823', label: 'Atari rainbow — red' },
-  { hex: '#2a3192', label: 'Atari rainbow — blue' },
+  { hex: '#4faf4a', label: msg('themes.accent.atariRainbowGreen', 'Atari rainbow — green') },
+  { hex: '#f4e325', label: msg('themes.accent.atariRainbowYellow', 'Atari rainbow — yellow') },
+  { hex: '#fe8b1f', label: msg('themes.accent.atariRainbowOrange', 'Atari rainbow — orange') },
+  { hex: '#ed3823', label: msg('themes.accent.atariRainbowRed', 'Atari rainbow — red') },
+  { hex: '#2a3192', label: msg('themes.accent.atariRainbowBlue', 'Atari rainbow — blue') },
   // Non-Atari, non-cliché alternates.
-  { hex: '#ff3aa1', label: 'Hot magenta' },
-  { hex: '#b8ff2b', label: 'Acid lime' },
-  { hex: '#9c6bff', label: 'Deep violet' },
-  { hex: '#00c7b7', label: 'Teal' },
+  { hex: '#ff3aa1', label: msg('themes.accent.hotMagenta', 'Hot magenta') },
+  { hex: '#b8ff2b', label: msg('themes.accent.acidLime', 'Acid lime') },
+  { hex: '#9c6bff', label: msg('themes.accent.deepViolet', 'Deep violet') },
+  { hex: '#00c7b7', label: msg('themes.accent.teal', 'Teal') },
 ];
 
 interface PersistedTheme {
@@ -877,10 +895,10 @@ export const themeStore = new ThemeStore();
 // renderSettingsStore whenever it re-merges; `base` is global⊕active board
 // overrides, so a palette keeps the board's own keywords and prefixes.
 setThemeOverridesProvider((base) => {
-  const t = themeStore.activeTheme();
-  if (!t.palette) return t.boardOverrides;
+  const active = themeStore.activeTheme();
+  if (!active.palette) return active.boardOverrides;
   // A palette theme's colours, then the custom theme's own edits on top.
-  return { ...paletteOverrides(t.palette, base), ...(t.boardOverrides ?? {}) };
+  return { ...paletteOverrides(active.palette, base), ...(active.boardOverrides ?? {}) };
 });
 renderSettingsStore.refreshEffective();
 

@@ -25,6 +25,7 @@
 import { useSyncExternalStore } from 'react';
 import { loadProgressStore } from '../store/load-progress-store';
 import type { LoadPhase } from '../store/load-progress-store';
+import { useT } from '../i18n/react';
 
 function subscribe(cb: () => void): () => void {
   return loadProgressStore.subscribe(cb);
@@ -58,6 +59,7 @@ function phaseIcon(p: LoadPhase): string {
 
 export function LoadProgressOverlay() {
   useSyncExternalStore(subscribe, getVersion);
+  const t = useT();
   const state = loadProgressStore.getState();
   if (!state.visible || state.startedAt == null) return null;
 
@@ -108,19 +110,19 @@ export function LoadProgressOverlay() {
         <button
           style={closeBtnStyle}
           onClick={() => loadProgressStore.dismiss()}
-          title="Dismiss"
-          aria-label="Dismiss load-progress overlay"
+          title={t('loadProgress.action.dismissTitle', 'Dismiss')}
+          aria-label={t('loadProgress.action.dismissAria', 'Dismiss load-progress overlay')}
         >
           ✕
         </button>
         <h3 id="load-progress-title" style={{ margin: '0 1.5rem 0.25rem 0', fontSize: '13px' }}>
-          {failed ? '✕ Load failed' : '⟳ Loading board'}
+          {failed ? t('loadProgress.heading.failed', '✕ Load failed') : t('loadProgress.heading.loading', '⟳ Loading board')}
         </h3>
         <div style={{ color: '#bbb', marginBottom: '0.25rem', wordBreak: 'break-all' }}>
           <code style={{ fontSize: '11px' }} translate="no">{state.fileName ?? ''}</code>
           <span>{state.fileSize != null && state.fileSize > 0 ? ` — ${fmtBytes(state.fileSize)}` : ''}</span>
         </div>
-        <div style={{ color: '#888', marginBottom: '0.5rem' }}>Elapsed: {fmtMs(total)}</div>
+        <div style={{ color: '#888', marginBottom: '0.5rem' }}>{t('loadProgress.elapsed', 'Elapsed: {time}', { time: fmtMs(total) })}</div>
 
         <ol style={{ margin: 0, padding: '0 0 0 1rem', listStyle: 'none', maxHeight: '180px', overflowY: 'auto' }}>
           {state.phases.map((p, i) => (
@@ -145,7 +147,7 @@ export function LoadProgressOverlay() {
         {state.log.length > 0 && (
           <details style={{ marginTop: '0.5rem' }}>
             <summary style={{ cursor: 'pointer', color: '#888', fontSize: '11px' }}>
-              Log ({state.log.length})
+              {t('loadProgress.logHeading', 'Log ({n})', { n: state.log.length })}
             </summary>
             <ol style={{ margin: '0.25rem 0 0', padding: '0 0 0 1rem', listStyle: 'none', maxHeight: '120px', overflowY: 'auto', color: '#999', fontSize: '11px' }}>
               {state.log.slice(-10).map((entry, i) => (

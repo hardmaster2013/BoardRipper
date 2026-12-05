@@ -8,9 +8,27 @@ export const isMac = /Mac|iPhone|iPad|iPod/.test(navigator.platform ?? navigator
 
 /** Modifier key that acts as the "command" key on each platform */
 export const MOD = isMac ? 'Meta' : 'Control';
-const MOD_LABEL = isMac ? '\u2318' : 'Ctrl';
-const ALT_LABEL = isMac ? '\u2325' : 'Alt';
-const SHIFT_LABEL = isMac ? '\u21E7' : 'Shift';
+
+/** A resolver for the key-name refs below, callers pass their own `t` (from
+ *  `useT()`); this store file can't call the hook itself. Parameter is named
+ *  `tr`, not `t`, so it can never be mistaken by the i18n:check AST lint for
+ *  a non-`useT()` shadow of the real `t`. */
+type TranslateRef = (ref: MessageRef) => string;
+
+// Mac shows the modifier/arrow/page glyphs; everywhere else shows the word,
+// which is real UI text and needs translating.
+const KEY_LABEL_CTRL = msg('shortcut.key.ctrl', 'Ctrl');
+const KEY_LABEL_ALT = msg('shortcut.key.alt', 'Alt');
+const KEY_LABEL_SHIFT = msg('shortcut.key.shift', 'Shift');
+const KEY_LABEL_SPACE = msg('shortcut.key.space', 'Space');
+const KEY_LABEL_LEFT = msg('shortcut.key.left', 'Left');
+const KEY_LABEL_RIGHT = msg('shortcut.key.right', 'Right');
+const KEY_LABEL_UP = msg('shortcut.key.up', 'Up');
+const KEY_LABEL_DOWN = msg('shortcut.key.down', 'Down');
+const KEY_LABEL_PAGE_UP = msg('shortcut.key.pageUp', 'PgUp');
+const KEY_LABEL_PAGE_DOWN = msg('shortcut.key.pageDown', 'PgDn');
+const KEY_LABEL_HOME = msg('shortcut.key.home', 'Home');
+const KEY_LABEL_END = msg('shortcut.key.end', 'End');
 
 export interface Shortcut {
   id: string;
@@ -38,8 +56,12 @@ export interface Shortcut {
   code?: string | string[];
   /** Explicit label override for formatShortcut(). Used when matching by
    *  `code` but wanting a friendly printed character (e.g. show '~' for
-   *  Backquote). When set, overrides the formatKeyName() result. */
-  displayLabel?: string;
+   *  Backquote). When set, overrides the formatKeyName() result. A plain
+   *  string must already be language-neutral (symbols only); when the
+   *  override itself needs translated words (e.g. "Shift"), use the
+   *  function form, which is handed the same `tr` resolver as
+   *  formatShortcut(). */
+  displayLabel?: string | ((tr: TranslateRef) => string);
   /** When true, the matcher accepts the event regardless of whether shift is
    *  held. Use sparingly — only for shortcuts where the physical key carries
    *  the meaning and the shift state is incidental (e.g. `~` on US is
@@ -195,7 +217,7 @@ export const shortcuts: Shortcut[] = [
     category: 'navigation',
     key: 'n',
     ignoreShift: true,
-    displayLabel: `N / ${SHIFT_LABEL}${isMac ? '' : '+'}N`,
+    displayLabel: (tr) => `N / ${isMac ? '⇧' : tr(KEY_LABEL_SHIFT)}${isMac ? '' : '+'}N`,
     description: msg('shortcut.searchStep.description', 'Board: on a lit net, visit each part on it (small parts first); otherwise step through the parts the search found. PDF: next / previous match.'),
   },
   {
@@ -375,44 +397,46 @@ export function getShortcut(id: string): Shortcut | undefined {
   return shortcuts.find(s => s.id === id);
 }
 
-/** Format a shortcut as a human-readable string for tooltips */
-export function formatShortcut(id: string): string {
+/** Format a shortcut as a human-readable string for tooltips. `tr` resolves
+ *  a `MessageRef` to the current-language text, pass the `t` a component
+ *  got from `useT()` (this store file can't call that hook itself). */
+export function formatShortcut(id: string, tr: TranslateRef): string {
   const s = getShortcut(id);
   if (!s) return '';
-  return formatShortcutDef(s);
+  return formatShortcutDef(s, tr);
 }
 
-function formatShortcutDef(s: Shortcut): string {
+function formatShortcutDef(s: Shortcut, tr: TranslateRef): string {
   const parts: string[] = [];
-  if (s.mod) parts.push(MOD_LABEL);
-  if (s.alt) parts.push(ALT_LABEL);
-  if (s.shift) parts.push(SHIFT_LABEL);
-  parts.push(s.displayLabel ?? formatKeyName(s.key));
+  if (s.mod) parts.push(isMac ? '\u2318' : tr(KEY_LABEL_CTRL));
+  if (s.alt) parts.push(isMac ? '\u2325' : tr(KEY_LABEL_ALT));
+  if (s.shift) parts.push(isMac ? '\u21e7' : tr(KEY_LABEL_SHIFT));
+  parts.push(typeof s.displayLabel === 'function' ? s.displayLabel(tr) : s.displayLabel ?? formatKeyName(s.key, tr));
 
   const primary = parts.join(isMac ? '' : '+');
 
   // If there's an alt binding (Mac only: Cmd+Arrow for PageUp/Down)
   if (s.altKey && isMac) {
     const altParts: string[] = [];
-    if (s.altMod) altParts.push(MOD_LABEL);
-    altParts.push(formatKeyName(s.altKey));
+    if (s.altMod) altParts.push('\u2318'); // always the Mac branch here, symbol, not the word
+    altParts.push(formatKeyName(s.altKey, tr));
     return `${primary} / ${altParts.join('')}`;
   }
 
   return primary;
 }
 
-function formatKeyName(key: string): string {
+function formatKeyName(key: string, tr: TranslateRef): string {
   switch (key) {
-    case ' ': return 'Space';
-    case 'ArrowLeft': return isMac ? '\u2190' : 'Left';
-    case 'ArrowRight': return isMac ? '\u2192' : 'Right';
-    case 'ArrowUp': return isMac ? '\u2191' : 'Up';
-    case 'ArrowDown': return isMac ? '\u2193' : 'Down';
-    case 'PageUp': return isMac ? 'PgUp' : 'PgUp';
-    case 'PageDown': return isMac ? 'PgDn' : 'PgDn';
-    case 'Home': return 'Home';
-    case 'End': return 'End';
+    case ' ': return tr(KEY_LABEL_SPACE);
+    case 'ArrowLeft': return isMac ? '\u2190' : tr(KEY_LABEL_LEFT);
+    case 'ArrowRight': return isMac ? '\u2192' : tr(KEY_LABEL_RIGHT);
+    case 'ArrowUp': return isMac ? '\u2191' : tr(KEY_LABEL_UP);
+    case 'ArrowDown': return isMac ? '\u2193' : tr(KEY_LABEL_DOWN);
+    case 'PageUp': return tr(KEY_LABEL_PAGE_UP);
+    case 'PageDown': return tr(KEY_LABEL_PAGE_DOWN);
+    case 'Home': return tr(KEY_LABEL_HOME);
+    case 'End': return tr(KEY_LABEL_END);
     case 'Backquote': return '~';
     default: return key.toUpperCase();
   }

@@ -72,8 +72,8 @@ export function HistoryButtons() {
         data-testid="history-back"
         disabled={!canBack}
         title={prev
-          ? t('ribbon.history.backToTip', 'Back to {label} · {key} · hold for the list', { label: prev.label, key: formatShortcut('historyBack') })
-          : t('ribbon.history.backTip', 'Back · {key} · hold for the list', { key: formatShortcut('historyBack') })}
+          ? t('ribbon.history.backToTip', 'Back to {label} · {key} · hold for the list', { label: prev.label, key: formatShortcut('historyBack', t) })
+          : t('ribbon.history.backTip', 'Back · {key} · hold for the list', { key: formatShortcut('historyBack', t) })}
         aria-label={/* i18n: navigation history, like a browser's Back button */ t('ribbon.history.back', 'Back')}
         onPointerDown={back.onPointerDown}
         onPointerUp={back.onPointerUp}
@@ -89,8 +89,8 @@ export function HistoryButtons() {
         data-testid="history-forward"
         disabled={!canForward}
         title={next
-          ? t('ribbon.history.forwardToTip', 'Forward to {label} · {key} · hold for the list', { label: next.label, key: formatShortcut('historyForward') })
-          : t('ribbon.history.forwardTip', 'Forward · {key} · hold for the list', { key: formatShortcut('historyForward') })}
+          ? t('ribbon.history.forwardToTip', 'Forward to {label} · {key} · hold for the list', { label: next.label, key: formatShortcut('historyForward', t) })
+          : t('ribbon.history.forwardTip', 'Forward · {key} · hold for the list', { key: formatShortcut('historyForward', t) })}
         aria-label={/* i18n: navigation history, like a browser's Forward button */ t('ribbon.history.forward', 'Forward')}
         onPointerDown={fwd.onPointerDown}
         onPointerUp={fwd.onPointerUp}

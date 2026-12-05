@@ -1,4 +1,5 @@
 import type { BoardData, BoardRevision, Part, Pin } from '../parsers';
+import { t } from '../i18n';
 import { Emitter } from './emitter';
 import { boardCache } from './board-cache';
 import { parseBoardFile, getFormat, getFileExtension } from '../parsers';
@@ -1125,11 +1126,14 @@ class BoardStore extends Emitter {
 
       try {
         loadProgressStore.start(file.name, file.size);
-        loadProgressStore.setPhase('Cache lookup', 'Checking IndexedDB for previously-parsed board');
+        loadProgressStore.setPhase(
+          t('boardStore.progress.cacheLookup', 'Cache lookup'),
+          t('boardStore.progress.cacheLookupDetail', 'Checking IndexedDB for previously-parsed board'),
+        );
         this._openFiles.set(file.name, file);
         const cached = await boardCache.get(file.name, file.size, file.lastModified);
         if (cached) {
-          loadProgressStore.pushLog(`Cache hit: ${cached.parts.length} parts, ${cached.nets.size} nets`);
+          loadProgressStore.pushLog(t('boardStore.progress.cacheHitLog', 'Cache hit: {parts} parts, {nets} nets', { parts: cached.parts.length, nets: cached.nets.size }));
           log.cache.log(`Loaded from cache: ${file.name} (${cached.parts.length} parts, ${cached.nets.size} nets)`);
           this.applyCachedBoard(tab, cached, file.name, file.size, file.lastModified);
           // Per-file user overrides win over both auto-rotation and the
@@ -1141,7 +1145,10 @@ class BoardStore extends Emitter {
           // runs inside BoardRenderer.activateScene which is what the user
           // is actually waiting on, especially on cold-cache opens of large
           // boards like NM-G611. Renderer calls finishIfMatching when done.
-          loadProgressStore.setPhase('Building scene', 'Renderer mounting + buildBoardScene + first frame');
+          loadProgressStore.setPhase(
+            t('boardStore.progress.buildingScene', 'Building scene'),
+            t('boardStore.progress.buildingSceneDetail', 'Renderer mounting + buildBoardScene + first frame'),
+          );
           this.markSceneBuilding(id, file.name);
           this.onTabCreated?.(id, file.name);
           this.notify();
@@ -1149,12 +1156,18 @@ class BoardStore extends Emitter {
         }
 
         log.parser.log(`Parsing: ${file.name} (${(file.size / 1024).toFixed(0)} KB)`);
-        loadProgressStore.setPhase('Reading file bytes', `${(file.size / 1024 / 1024).toFixed(2)} MB`);
+        loadProgressStore.setPhase(
+          t('boardStore.progress.readingBytes', 'Reading file bytes'),
+          `${(file.size / 1024 / 1024).toFixed(2)} MB`,
+        );
         this._openFiles.set(file.name, file);
         const t0 = performance.now();
         const buffer = await file.arrayBuffer();
-        loadProgressStore.pushLog(`Read ${buffer.byteLength.toLocaleString()} bytes into memory`);
-        loadProgressStore.setPhase('Parsing', `${file.name.split('.').pop()?.toUpperCase()} format`);
+        loadProgressStore.pushLog(t('boardStore.progress.readBytesLog', 'Read {bytes} bytes into memory', { bytes: buffer.byteLength.toLocaleString() }));
+        loadProgressStore.setPhase(
+          t('boardStore.progress.parsing', 'Parsing'),
+          t('boardStore.progress.parsingDetail', '{format} format', { format: file.name.split('.').pop()?.toUpperCase() ?? '' }),
+        );
         let board;
         try {
           board = await parseBoardFileInWorker(buffer, file.name);
@@ -1180,7 +1193,9 @@ class BoardStore extends Emitter {
         }
         const elapsed = (performance.now() - t0).toFixed(0);
         log.parser.log(`Parsed OK in ${elapsed}ms: format=${board.format}, parts=${board.parts.length}, nets=${board.nets.size}, outline=${board.outline.length} pts`);
-        loadProgressStore.pushLog(`Parsed ${board.parts.length} parts, ${board.nets.size} nets, ${board.outline.length} outline pts`);
+        loadProgressStore.pushLog(t('boardStore.progress.parsedLog', 'Parsed {parts} parts, {nets} nets, {pts} outline pts', {
+          parts: board.parts.length, nets: board.nets.size, pts: board.outline.length,
+        }));
 
         // Log side detection summary
         const fmt = getFormat(board.format);
@@ -1197,7 +1212,10 @@ class BoardStore extends Emitter {
           (fmt?.swapSides ? ', swapSides=ON' : ''),
         );
 
-        loadProgressStore.setPhase('Post-process', 'Mechanical-part detection, derived-view, filters');
+        loadProgressStore.setPhase(
+          t('boardStore.progress.postProcess', 'Post-process'),
+          t('boardStore.progress.postProcessDetail', 'Mechanical-part detection, derived-view, filters'),
+        );
         const tPost = performance.now();
         flagMechanicalParts(board.parts);
         tab.board = board;
@@ -1232,7 +1250,7 @@ class BoardStore extends Emitter {
         // Cache write runs in the background — the renderer handoff below must
         // not wait on IndexedDB serialization (hundreds of ms on big boards),
         // and a failed write must not fail the load (the board is already good).
-        loadProgressStore.pushLog('Cache write scheduled (background)');
+        loadProgressStore.pushLog(t('boardStore.progress.cacheWriteScheduled', 'Cache write scheduled (background)'));
         const tCache = performance.now();
         void boardCache.put(file.name, file.size, file.lastModified, board)
           .then(() => log.perf.log(`cache put: ${(performance.now() - tCache).toFixed(0)}ms (background)`))
@@ -1259,7 +1277,10 @@ class BoardStore extends Emitter {
 
       // Create panel AFTER board + rotation are ready so the renderer sees correct state.
       // Renderer closes the overlay once activateScene finishes — see above.
-      loadProgressStore.setPhase('Building scene', 'Renderer mounting + buildBoardScene + first frame');
+      loadProgressStore.setPhase(
+        t('boardStore.progress.buildingScene', 'Building scene'),
+        t('boardStore.progress.buildingSceneDetail', 'Renderer mounting + buildBoardScene + first frame'),
+      );
       this.markSceneBuilding(id, file.name);
       this.onTabCreated?.(id, file.name);
       this.notify();

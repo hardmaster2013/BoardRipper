@@ -19,7 +19,7 @@ export function SideSwitch({ ctx }: { ctx: SlotCtx }) {
   // side is the bottom the labels swap so "Top" means what the user sees.
   const uiTop    = tab.primarySide === 'bottom' ? tab.showBottom : tab.showTop;
   const uiBottom = tab.primarySide === 'bottom' ? tab.showTop    : tab.showBottom;
-  const key = formatShortcut('flipBoard');
+  const key = formatShortcut('flipBoard', t);
   // The flip-axis toggle sits between the halves while its slot is on.
   const showAxis = useRenderSettings().overlayLayout.some(s => s.id === 'sideFlipAxis' && s.visible);
   return (

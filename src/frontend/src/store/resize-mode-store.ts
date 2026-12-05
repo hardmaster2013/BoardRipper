@@ -13,6 +13,7 @@
  */
 import { Emitter } from './emitter';
 import { renderSettingsStore, DEFAULTS, type RenderSettings } from './render-settings';
+import { msg, type MessageRef } from '../i18n';
 
 /** What the click landed on → which control group to show. */
 export type ResizeGroup = 'pin' | 'part' | 'netline' | 'board';
@@ -20,13 +21,13 @@ export type ResizeGroup = 'pin' | 'part' | 'netline' | 'board';
 /** A single editable control (one RenderSettings key). */
 export interface ResizeControlDef {
   key: keyof RenderSettings;
-  label: string;
+  label: MessageRef;
   unit: string;
   min: number;
   max: number;
   step: number;
   /** One-line description shown under the control. */
-  hint: string;
+  hint: MessageRef;
   /** 'number' (slider, default) or 'color' (swatch picker; value is a hex int). */
   type?: 'number' | 'color';
   /** Boolean setting the slider also switches (RangeControl on/off mode):
@@ -34,23 +35,26 @@ export interface ResizeControlDef {
   onKey?: keyof RenderSettings;
 }
 
-/** Registry of every control Resize Mode can show, keyed by setting key. */
+/** Registry of every control Resize Mode can show, keyed by setting key.
+ *  `label`/`hint` are `MessageRef`s — this is a module-level registry, so it
+ *  cannot call `t()`; the consuming component (ResizePopup.tsx) resolves
+ *  each ref with `t(ref)` at render time. */
 export const CONTROLS: Record<string, ResizeControlDef> = {
-  pinSizeScale:    { key: 'pinSizeScale',    label: 'Pin size',        unit: '×',  min: 0.3, max: 4,  step: 0.1, hint: 'Drawn radius of every pin & pad.' },
-  pinNumberScale:  { key: 'pinNumberScale',  label: 'Pin numbers',     unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showPinNumbers', hint: 'Click the name or thumb to show/hide; drag to size.' },
-  netLabelScale:   { key: 'netLabelScale',   label: 'Net names',       unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showNetNames', hint: 'Click the name or thumb to show/hide; drag to size.' },
-  diodeValueScale: { key: 'diodeValueScale', label: 'Diode values',    unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showDiodeValues', hint: 'Click the name or thumb to show/hide; drag to size (diode-mode boards).' },
-  partLabelScale:  { key: 'partLabelScale',  label: 'Component names', unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showPartLabels', hint: 'Click the name or thumb to show/hide; drag to size.' },
-  partBorderWidth: { key: 'partBorderWidth', label: 'Part outline',    unit: 'px', min: 0.1, max: 10, step: 0.1, hint: 'Stroke thickness of part outlines.' },
-  boardFillAlpha:  { key: 'boardFillAlpha',  label: 'Board opacity',   unit: '',   min: 0,   max: 1,  step: 0.05, hint: 'Opacity of the board fill (0 = transparent).' },
-  selectedLabelMinPx: { key: 'selectedLabelMinPx', label: 'Selected label floor', unit: 'px', min: 0, max: 30, step: 1, hint: 'Min on-screen size for a selected part’s labels.' },
-  selectedLabelOtherScale: { key: 'selectedLabelOtherScale', label: 'Other pins of selected part', unit: '×', min: 0.3, max: 1, step: 0.05, hint: 'Fraction of the floor for the selected part’s pins that are not the selected or hovered pin.' },
-  selectedLabelLodRelax: { key: 'selectedLabelLodRelax', label: 'Selected label LOD', unit: '×', min: 0.1, max: 1, step: 0.05, hint: 'Lower = selected labels stay visible when zoomed out further.' },
-  netLineWidth: { key: 'netLineWidth', label: 'Net line width',   unit: 'px', min: 0.5, max: 5, step: 0.5, hint: 'Thickness of the highlighted-net connection lines.' },
-  netLineAlpha: { key: 'netLineAlpha', label: 'Net line opacity', unit: '',   min: 0,   max: 1, step: 0.05, hint: 'Opacity of the net connection lines.' },
-  netLineColor: { key: 'netLineColor', label: 'Net line color',   unit: '',   min: 0,   max: 0xffffff, step: 1, type: 'color', hint: 'Color of the primary net’s connection lines.' },
-  netHighlightGrow:  { key: 'netHighlightGrow',  label: 'Highlight size',    unit: '', min: 0, max: 20, step: 0.5, hint: 'Diameter of the yellow selection highlight ring.' },
-  netHighlightAlpha: { key: 'netHighlightAlpha', label: 'Highlight opacity', unit: '', min: 0, max: 1,  step: 0.05, hint: 'Opacity of the yellow selection highlight.' },
+  pinSizeScale:    { key: 'pinSizeScale',    label: msg('resizeStore.control.pinSizeScale.label', 'Pin size'),        unit: '×',  min: 0.3, max: 4,  step: 0.1, hint: msg('resizeStore.control.pinSizeScale.hint', 'Drawn radius of every pin & pad.') },
+  pinNumberScale:  { key: 'pinNumberScale',  label: msg('resizeStore.control.pinNumberScale.label', 'Pin numbers'),     unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showPinNumbers', hint: msg('resizeStore.control.pinNumberScale.hint', 'Click the name or thumb to show/hide; drag to size.') },
+  netLabelScale:   { key: 'netLabelScale',   label: msg('resizeStore.control.netLabelScale.label', 'Net names'),       unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showNetNames', hint: msg('resizeStore.control.netLabelScale.hint', 'Click the name or thumb to show/hide; drag to size.') },
+  diodeValueScale: { key: 'diodeValueScale', label: msg('resizeStore.control.diodeValueScale.label', 'Diode values'),    unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showDiodeValues', hint: msg('resizeStore.control.diodeValueScale.hint', 'Click the name or thumb to show/hide; drag to size (diode-mode boards).') },
+  partLabelScale:  { key: 'partLabelScale',  label: msg('resizeStore.control.partLabelScale.label', 'Component names'), unit: '×',  min: 0.3, max: 4,  step: 0.1, onKey: 'showPartLabels', hint: msg('resizeStore.control.partLabelScale.hint', 'Click the name or thumb to show/hide; drag to size.') },
+  partBorderWidth: { key: 'partBorderWidth', label: msg('resizeStore.control.partBorderWidth.label', 'Part outline'),    unit: 'px', min: 0.1, max: 10, step: 0.1, hint: msg('resizeStore.control.partBorderWidth.hint', 'Stroke thickness of part outlines.') },
+  boardFillAlpha:  { key: 'boardFillAlpha',  label: msg('resizeStore.control.boardFillAlpha.label', 'Board opacity'),   unit: '',   min: 0,   max: 1,  step: 0.05, hint: msg('resizeStore.control.boardFillAlpha.hint', 'Opacity of the board fill (0 = transparent).') },
+  selectedLabelMinPx: { key: 'selectedLabelMinPx', label: msg('resizeStore.control.selectedLabelMinPx.label', 'Selected label floor'), unit: 'px', min: 0, max: 30, step: 1, hint: msg('resizeStore.control.selectedLabelMinPx.hint', 'Min on-screen size for a selected part’s labels.') },
+  selectedLabelOtherScale: { key: 'selectedLabelOtherScale', label: msg('resizeStore.control.selectedLabelOtherScale.label', 'Other pins of selected part'), unit: '×', min: 0.3, max: 1, step: 0.05, hint: msg('resizeStore.control.selectedLabelOtherScale.hint', 'Fraction of the floor for the selected part’s pins that are not the selected or hovered pin.') },
+  selectedLabelLodRelax: { key: 'selectedLabelLodRelax', label: msg('resizeStore.control.selectedLabelLodRelax.label', 'Selected label LOD'), unit: '×', min: 0.1, max: 1, step: 0.05, hint: msg('resizeStore.control.selectedLabelLodRelax.hint', 'Lower = selected labels stay visible when zoomed out further.') },
+  netLineWidth: { key: 'netLineWidth', label: msg('resizeStore.control.netLineWidth.label', 'Net line width'),   unit: 'px', min: 0.5, max: 5, step: 0.5, hint: msg('resizeStore.control.netLineWidth.hint', 'Thickness of the highlighted-net connection lines.') },
+  netLineAlpha: { key: 'netLineAlpha', label: msg('resizeStore.control.netLineAlpha.label', 'Net line opacity'), unit: '',   min: 0,   max: 1, step: 0.05, hint: msg('resizeStore.control.netLineAlpha.hint', 'Opacity of the net connection lines.') },
+  netLineColor: { key: 'netLineColor', label: msg('resizeStore.control.netLineColor.label', 'Net line color'),   unit: '',   min: 0,   max: 0xffffff, step: 1, type: 'color', hint: msg('resizeStore.control.netLineColor.hint', 'Color of the primary net’s connection lines.') },
+  netHighlightGrow:  { key: 'netHighlightGrow',  label: msg('resizeStore.control.netHighlightGrow.label', 'Highlight size'),    unit: '', min: 0, max: 20, step: 0.5, hint: msg('resizeStore.control.netHighlightGrow.hint', 'Diameter of the yellow selection highlight ring.') },
+  netHighlightAlpha: { key: 'netHighlightAlpha', label: msg('resizeStore.control.netHighlightAlpha.label', 'Highlight opacity'), unit: '', min: 0, max: 1,  step: 0.05, hint: msg('resizeStore.control.netHighlightAlpha.hint', 'Opacity of the yellow selection highlight.') },
 };
 
 /** Group → the ordered list of control keys it shows. */
@@ -61,16 +65,16 @@ export const GROUPS: Record<ResizeGroup, (keyof RenderSettings)[]> = {
   board:   ['boardFillAlpha'],
 };
 
-const GROUP_TITLE: Record<ResizeGroup, string> = {
-  pin: 'Pin',
-  part: 'Component',
-  netline: 'Net line',
-  board: 'Board',
+const GROUP_TITLE: Record<ResizeGroup, MessageRef> = {
+  pin: msg('resizeStore.group.pin', 'Pin'),
+  part: msg('resizeStore.group.part', 'Component'),
+  netline: msg('resizeStore.group.netline', 'Net line'),
+  board: msg('resizeStore.group.board', 'Board'),
 };
 
 export interface ResizePopupState {
   group: ResizeGroup;
-  title: string;
+  title: MessageRef;
   keys: (keyof RenderSettings)[];
   pageX: number;
   pageY: number;

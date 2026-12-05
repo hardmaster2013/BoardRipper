@@ -13,6 +13,7 @@ import { renderSettingsStore } from '../store/render-settings';
 import {
   QUALITY_PRESETS, applyQualityPreset, effectiveBoardRender, matchQualityPreset, isTouchPrimary,
 } from '../store/quality-preset';
+import { useT } from '../i18n/react';
 
 function useGlobalSettings() {
   return useSyncExternalStore(
@@ -22,21 +23,23 @@ function useGlobalSettings() {
 }
 
 export function QualityPresetCard() {
+  const t = useT();
   const s = useGlobalSettings();
   const current = matchQualityPreset(s);
   const eff = effectiveBoardRender(s);
   const preset = QUALITY_PRESETS.find((p) => p.id === current);
-  const readout = `${eff.resolution}× · ${eff.fps}${s.boardAntialiasing ? '' : ' · no MSAA'}`;
+  const msaaNote = s.boardAntialiasing ? '' : t('qualityPreset.readout.noMsaa', ' · no MSAA');
+  const readout = t('qualityPreset.readout', '{res}× · {fps}{msaa}', { res: eff.resolution, fps: eff.fps, msaa: msaaNote });
 
   return (
     <div className="ui-scale-full home-quality-card" data-testid="quality-preset-card">
       <div className="ui-scale-full-label">
-        <span>Board quality</span>
-        <span className="ui-scale-full-readout" translate="no" title="Board render resolution and frame-rate cap on this device">
+        <span>{t('qualityPreset.title', 'Board quality')}</span>
+        <span className="ui-scale-full-readout" translate="no" title={t('qualityPreset.readoutTitle', 'Board render resolution and frame-rate cap on this device')}>
           {readout}
         </span>
       </div>
-      <div className="home-quality-buttons" role="radiogroup" aria-label="Board quality preset">
+      <div className="home-quality-buttons" role="radiogroup" aria-label={t('qualityPreset.radiogroupAriaLabel', 'Board quality preset')}>
         {QUALITY_PRESETS.map((p) => (
           <button
             key={p.id}
@@ -53,9 +56,9 @@ export function QualityPresetCard() {
         ))}
       </div>
       <div className="ui-scale-full-hint">
-        <span>{preset ? preset.hint : 'Custom — settings were changed by hand in Settings ▸ Rendering.'}</span>
+        <span>{preset ? preset.hint : t('qualityPreset.customHint', 'Custom — settings were changed by hand in Settings ▸ Rendering.')}</span>
         {isTouchPrimary() && current !== 'fast' && current !== 'fastest' && (
-          <span> If boards stutter on this tablet, try Fast.</span>
+          <span>{t('qualityPreset.tabletHint', ' If boards stutter on this tablet, try Fast.')}</span>
         )}
       </div>
     </div>

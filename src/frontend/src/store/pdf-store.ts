@@ -3,6 +3,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/types/src/pdf';
 import type { TextItem } from 'pdfjs-dist/types/src/display/api';
 import { boardCache } from './board-cache';
 import type { PDFDict as PDFDictT, PDFRef as PDFRefT } from 'pdf-lib';
+import { t, msg, type MessageRef } from '../i18n';
 import { Emitter } from './emitter';
 import { PdfLinks } from './pdf-links';
 import { log } from './log-store';
@@ -510,13 +511,13 @@ export type PdfLoadPhase = 'downloading' | 'reading' | 'parsing' | 'rendering' |
 export interface PdfLoad { name: string; phase: PdfLoadPhase; error?: string }
 export interface PdfLoadsSnapshot { count: number; names: string[]; byName: Record<string, PdfLoad> }
 
-/** What a load phase says to a user. */
-export const PDF_LOAD_PHASE_TEXT: Record<PdfLoadPhase, string> = {
-  downloading: 'Downloading',
-  reading: 'Reading the file',
-  parsing: 'Opening',
-  rendering: 'Drawing the first page',
-  failed: 'Could not open',
+/** What a load phase says to a user. Resolved with `t(ref)` where shown (PdfViewerPanel). */
+export const PDF_LOAD_PHASE_TEXT: Record<PdfLoadPhase, MessageRef> = {
+  downloading: msg('pdfStore.loadPhase.downloading', 'Downloading'),
+  reading: msg('pdfStore.loadPhase.reading', 'Reading the file'),
+  parsing: msg('pdfStore.loadPhase.parsing', 'Opening'),
+  rendering: msg('pdfStore.loadPhase.rendering', 'Drawing the first page'),
+  failed: msg('pdfStore.loadPhase.failed', 'Could not open'),
 };
 
 class PdfStore extends Emitter {
@@ -1225,7 +1226,7 @@ class PdfStore extends Emitter {
         // or the filter menu offers a reload that only fails the same way.
         d.parsedWith = { ...d.parsedWith, stripImages: currentParseOptions().stripImages };
         void import('./board-store').then(({ boardStore }) =>
-          boardStore.addToast(`Could not strip images from ${fileName} — shown unstripped.`));
+          boardStore.addToast(t('pdfStore.stripImagesFailed', 'Could not strip images from {fileName} — shown unstripped.', { fileName })));
         this.notify();
         return;
       }
@@ -1295,7 +1296,7 @@ class PdfStore extends Emitter {
         } catch (err) {
           log.pdf.error('stripWatermarkImages failed:', err);
           void import('./board-store').then(({ boardStore }) =>
-            boardStore.addToast(`Could not strip images from ${fileName} — shown unstripped.`));
+            boardStore.addToast(t('pdfStore.stripImagesFailed', 'Could not strip images from {fileName} — shown unstripped.', { fileName })));
         }
       }
       if (this._documents.get(fileName) !== d) {           // closed meanwhile
@@ -1891,7 +1892,7 @@ class PdfStore extends Emitter {
     const targetName = this.getLiveLinkedDoc(sourceFileName);
     if (!targetName) {
       if (source && this._links.get(sourceFileName)) {
-        source.crossProbeHint = 'Linked PDF not open';
+        source.crossProbeHint = t('pdfStore.crossProbe.linkedNotOpen', 'Linked PDF not open');
         this.notify();
       }
       return;
@@ -1917,7 +1918,7 @@ class PdfStore extends Emitter {
     }
     if (source) {
       source.crossProbeHint = target.matches.length === 0
-        ? `No match for ${q} in ${targetName}`
+        ? t('pdfStore.crossProbe.noMatch', 'No match for {query} in {target}', { query: q, target: targetName })
         : null;
       this.notify();
     }

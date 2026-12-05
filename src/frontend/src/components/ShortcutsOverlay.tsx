@@ -45,7 +45,7 @@ export function ShortcutsOverlay() {
                   {items.map(s => (
                     <li key={s.id} className="home-shortcut-row">
                       <span className="home-shortcut-label">{t(s.label)}</span>
-                      <kbd className="home-shortcut-key">{formatShortcut(s.id)}</kbd>
+                      <kbd className="home-shortcut-key">{formatShortcut(s.id, t)}</kbd>
                     </li>
                   ))}
                 </ul>

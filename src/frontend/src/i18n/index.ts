@@ -22,6 +22,7 @@
 import de from './locales/de.json';
 import zhCN from './locales/zh-CN.json';
 import ru from './locales/ru.json';
+import pt from './locales/pt.json';
 import { formatMessage, mapLiterals, type Params } from './format';
 
 export type { Params } from './format';
@@ -32,6 +33,7 @@ export const LANGUAGES = [
   { id: 'de', name: 'Deutsch' },
   { id: 'zh-CN', name: '简体中文' },
   { id: 'ru', name: 'Русский' },
+  { id: 'pt', name: 'Português' },
 ] as const;
 
 export type Lang = (typeof LANGUAGES)[number]['id'];
@@ -41,7 +43,7 @@ export type UiLang = Lang | 'pseudo';
 export const LANGUAGE_STORAGE_KEY = 'boardripper-language';
 
 type Catalog = Readonly<Record<string, string>>;
-const CATALOGS: Record<Exclude<Lang, 'en'>, Catalog> = { de, 'zh-CN': zhCN, ru };
+const CATALOGS: Record<Exclude<Lang, 'en'>, Catalog> = { de, 'zh-CN': zhCN, ru, pt };
 
 export interface MessageRef {
   readonly key: string;

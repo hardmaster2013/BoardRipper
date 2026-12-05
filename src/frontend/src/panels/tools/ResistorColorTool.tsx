@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { decodeResistorColor, type BandColor } from '../../tools/resistor-color';
+import { msg, type MessageRef } from '../../i18n';
+import { useT } from '../../i18n/react';
 
 const DIGIT_COLORS: BandColor[] = ['black','brown','red','orange','yellow','green','blue','violet','grey','white'];
 const MULT_COLORS: BandColor[] = [...DIGIT_COLORS, 'gold', 'silver'];
@@ -10,6 +12,24 @@ const SWATCH: Record<BandColor, string> = {
   black:'#000', brown:'#8b4513', red:'#f00', orange:'#ff8c00', yellow:'#ffd700',
   green:'#008000', blue:'#00f', violet:'#8a2be2', grey:'#808080', white:'#fff',
   gold:'#d4af37', silver:'#c0c0c0', none:'transparent',
+};
+
+/** Display labels for the dropdown options; `BandColor` itself (the `value`
+ *  attribute, used in the decode logic) is never translated. */
+const COLOR_LABEL: Record<BandColor, MessageRef> = {
+  black: msg('resistorTool.color.black', 'black'),
+  brown: msg('resistorTool.color.brown', 'brown'),
+  red: msg('resistorTool.color.red', 'red'),
+  orange: msg('resistorTool.color.orange', 'orange'),
+  yellow: msg('resistorTool.color.yellow', 'yellow'),
+  green: msg('resistorTool.color.green', 'green'),
+  blue: msg('resistorTool.color.blue', 'blue'),
+  violet: msg('resistorTool.color.violet', 'violet'),
+  grey: msg('resistorTool.color.grey', 'grey'),
+  white: msg('resistorTool.color.white', 'white'),
+  gold: msg('resistorTool.color.gold', 'gold'),
+  silver: msg('resistorTool.color.silver', 'silver'),
+  none: msg('resistorTool.color.none', 'none'),
 };
 
 type BandCount = 4 | 5 | 6;
@@ -32,6 +52,7 @@ const DEFAULTS: Record<BandCount, BandColor[]> = {
 };
 
 export function ResistorColorTool() {
+  const t = useT();
   const [count, setCount] = useState<BandCount>(4);
   const [bands, setBands] = useState<BandColor[]>(DEFAULTS[4]);
 
@@ -51,7 +72,7 @@ export function ResistorColorTool() {
             key={c}
             className={`rc-count-btn${count === c ? ' active' : ''}`}
             onClick={() => setCountAndReset(c)}
-          >{c}-band</button>
+          >{t('resistorTool.bandButton', '{n}-band', { n: c })}</button>
         ))}
       </div>
       <div className="rc-bands">
@@ -63,7 +84,7 @@ export function ResistorColorTool() {
               data-testid={`rc-band-${i}`}
               onChange={e => setBand(i, e.target.value as BandColor)}
             >
-              {col.colors.map(c => <option key={c} value={c}>{c}</option>)}
+              {col.colors.map(c => <option key={c} value={c}>{t(COLOR_LABEL[c])}</option>)}
             </select>
           </div>
         ))}

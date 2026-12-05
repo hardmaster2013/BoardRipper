@@ -1,6 +1,8 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { IDockviewPanelProps } from 'dockview-react';
 import { log } from '../store/log-store';
+import { msg, type MessageRef } from '../i18n';
+import { useT } from '../i18n/react';
 
 // ---------- Types (mirror Go shape from /api/boards/hierarchy) ----------
 
@@ -56,6 +58,13 @@ interface Selection {
   uuid: string;
 }
 
+const KIND_LABEL: Record<SelKind, MessageRef> = {
+  brand: msg('dbEditor.kind.brand', 'BRAND'),
+  family: msg('dbEditor.kind.family', 'FAMILY'),
+  model: msg('dbEditor.kind.model', 'MODEL'),
+  board: msg('dbEditor.kind.board', 'BOARD'),
+};
+
 // ---------- Helpers ----------
 
 function countBoardsInFamily(f: HierarchyFamily): number {
@@ -73,6 +82,7 @@ function countBoardsInBrand(b: HierarchyBrand): number {
 // ---------- Panel ----------
 
 export function DatabaseEditorPanel(_props: IDockviewPanelProps) {
+  const t = useT();
   const [data, setData] = useState<HierarchyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -135,13 +145,13 @@ export function DatabaseEditorPanel(_props: IDockviewPanelProps) {
   return (
     <div style={styles.root}>
       <div style={styles.left}>
-        <div style={styles.leftHeader}>Boards Database</div>
+        <div style={styles.leftHeader}>{t('dbEditor.header.title', 'Boards Database')}</div>
         <div style={styles.tree}>
-          {error && <div style={styles.errorMsg}>Error: {error}</div>}
-          {!error && !data && <div style={styles.loadingMsg}>Loading…</div>}
-          {data && data.available === false && <div style={styles.loadingMsg}>Board database not available.</div>}
+          {error && <div style={styles.errorMsg}>{t('dbEditor.state.error', 'Error: {message}', { message: error })}</div>}
+          {!error && !data && <div style={styles.loadingMsg}>{t('dbEditor.state.loading', 'Loading…')}</div>}
+          {data && data.available === false && <div style={styles.loadingMsg}>{t('dbEditor.state.unavailable', 'Board database not available.')}</div>}
           {data?.available && (data.brands?.length ?? 0) === 0 && (
-            <div style={styles.loadingMsg}>Database is empty.</div>
+            <div style={styles.loadingMsg}>{t('dbEditor.state.empty', 'Database is empty.')}</div>
           )}
           {data?.available && data.brands?.map(brand => (
             <BrandNode
@@ -158,7 +168,7 @@ export function DatabaseEditorPanel(_props: IDockviewPanelProps) {
       <div style={styles.divider} />
       <div style={styles.right}>
         {!selectedEntity && (
-          <div style={styles.emptyDetail}>Select an entity on the left to inspect.</div>
+          <div style={styles.emptyDetail}>{t('dbEditor.detail.emptyHint', 'Select an entity on the left to inspect.')}</div>
         )}
         {selectedEntity && <DetailCard entity={selectedEntity} />}
       </div>
@@ -209,6 +219,7 @@ function Row({
 }
 
 function BrandNode({ brand, expanded, selected, toggle, setSelected }: NodeProps & { brand: HierarchyBrand }) {
+  const t = useT();
   const isOpen = expanded.has(brand.uuid);
   const families = brand.families ?? [];
   const totalBoards = countBoardsInBrand(brand);
@@ -220,7 +231,11 @@ function BrandNode({ brand, expanded, selected, toggle, setSelected }: NodeProps
         isOpen={isOpen}
         isSelected={selected?.kind === 'brand' && selected.uuid === brand.uuid}
         label={<strong>{brand.name}</strong>}
-        badge={`${families.length}f / ${totalBoards}b`}
+        badge={t(
+          'dbEditor.badge.familiesAndBoards',
+          '{nf, plural, one {# family} other {# families}} / {nb, plural, one {# board} other {# boards}}',
+          { nf: families.length, nb: totalBoards },
+        )}
         onToggle={() => toggle(brand.uuid)}
         onSelect={() => setSelected({ kind: 'brand', uuid: brand.uuid })}
       />
@@ -232,6 +247,7 @@ function BrandNode({ brand, expanded, selected, toggle, setSelected }: NodeProps
 }
 
 function FamilyNode({ family, expanded, selected, toggle, setSelected }: NodeProps & { family: HierarchyFamily }) {
+  const t = useT();
   const isOpen = expanded.has(family.uuid);
   const models = family.models ?? [];
   const totalBoards = countBoardsInFamily(family);
@@ -243,7 +259,11 @@ function FamilyNode({ family, expanded, selected, toggle, setSelected }: NodePro
         isOpen={isOpen}
         isSelected={selected?.kind === 'family' && selected.uuid === family.uuid}
         label={family.name}
-        badge={`${models.length}m / ${totalBoards}b`}
+        badge={t(
+          'dbEditor.badge.modelsAndBoards',
+          '{nm, plural, one {# model} other {# models}} / {nb, plural, one {# board} other {# boards}}',
+          { nm: models.length, nb: totalBoards },
+        )}
         onToggle={() => toggle(family.uuid)}
         onSelect={() => setSelected({ kind: 'family', uuid: family.uuid })}
       />
@@ -255,6 +275,7 @@ function FamilyNode({ family, expanded, selected, toggle, setSelected }: NodePro
 }
 
 function ModelNode({ model, expanded, selected, toggle, setSelected }: NodeProps & { model: HierarchyModel }) {
+  const t = useT();
   const isOpen = expanded.has(model.uuid);
   const boards = model.boards ?? [];
   const labelText = model.display_name
@@ -268,7 +289,7 @@ function ModelNode({ model, expanded, selected, toggle, setSelected }: NodeProps
         isOpen={isOpen}
         isSelected={selected?.kind === 'model' && selected.uuid === model.uuid}
         label={labelText}
-        badge={`${boards.length}b`}
+        badge={t('dbEditor.badge.boardsCount', '{n, plural, one {# board} other {# boards}}', { n: boards.length })}
         onToggle={() => toggle(model.uuid)}
         onSelect={() => setSelected({ kind: 'model', uuid: model.uuid })}
       />
@@ -310,9 +331,10 @@ type DetailEntity =
   | { kind: 'board'; brand: HierarchyBrand; family: HierarchyFamily; model: HierarchyModel; board: HierarchyBoard };
 
 function DetailCard({ entity }: { entity: DetailEntity }) {
+  const t = useT();
   return (
     <div style={styles.detailWrap}>
-      <div style={styles.detailKind}>{entity.kind.toUpperCase()}</div>
+      <div style={styles.detailKind}>{t(KIND_LABEL[entity.kind])}</div>
       {entity.kind === 'brand' && <BrandDetail brand={entity.brand} />}
       {entity.kind === 'family' && <FamilyDetail brand={entity.brand} family={entity.family} />}
       {entity.kind === 'model' && <ModelDetail brand={entity.brand} family={entity.family} model={entity.model} />}
@@ -332,10 +354,11 @@ function Field({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function AliasList({ aliases }: { aliases: HierarchyAlias[] | undefined }) {
+  const t = useT();
   if (!aliases || aliases.length === 0) return null;
   return (
     <div style={styles.field}>
-      <div style={styles.fieldLabel}>Aliases ({aliases.length})</div>
+      <div style={styles.fieldLabel}>{t('dbEditor.field.aliasesCount', 'Aliases ({n})', { n: aliases.length })}</div>
       <ul style={styles.aliasList}>
         {aliases.map(a => (
           <li key={a.uuid} style={styles.aliasItem}>
@@ -349,67 +372,71 @@ function AliasList({ aliases }: { aliases: HierarchyAlias[] | undefined }) {
 }
 
 function BrandDetail({ brand }: { brand: HierarchyBrand }) {
+  const t = useT();
   const families = brand.families ?? [];
   let boards = 0;
   for (const f of families) boards += countBoardsInFamily(f);
   return (
     <>
       <div style={styles.detailTitle}>{brand.name}</div>
-      <Field label="UUID" value={<code style={styles.uuid}>{brand.uuid}</code>} />
-      <Field label="Notes" value={brand.notes} />
-      <Field label="Families" value={families.length} />
-      <Field label="Boards" value={boards} />
+      <Field label={t('dbEditor.field.uuid', 'UUID')} value={<code style={styles.uuid}>{brand.uuid}</code>} />
+      <Field label={t('dbEditor.field.notes', 'Notes')} value={brand.notes} />
+      <Field label={t('dbEditor.field.families', 'Families')} value={families.length} />
+      <Field label={t('dbEditor.field.boards', 'Boards')} value={boards} />
     </>
   );
 }
 
 function FamilyDetail({ brand, family }: { brand: HierarchyBrand; family: HierarchyFamily }) {
+  const t = useT();
   const models = family.models ?? [];
   const boards = countBoardsInFamily(family);
   return (
     <>
       <div style={styles.detailTitle}>{family.name}</div>
       <div style={styles.detailCrumb}>{brand.name}</div>
-      <Field label="UUID" value={<code style={styles.uuid}>{family.uuid}</code>} />
-      <Field label="Notes" value={family.notes} />
-      <Field label="Models" value={models.length} />
-      <Field label="Boards" value={boards} />
+      <Field label={t('dbEditor.field.uuid', 'UUID')} value={<code style={styles.uuid}>{family.uuid}</code>} />
+      <Field label={t('dbEditor.field.notes', 'Notes')} value={family.notes} />
+      <Field label={t('dbEditor.field.models', 'Models')} value={models.length} />
+      <Field label={t('dbEditor.field.boards', 'Boards')} value={boards} />
     </>
   );
 }
 
 function ModelDetail({ brand, family, model }: { brand: HierarchyBrand; family: HierarchyFamily; model: HierarchyModel }) {
+  const t = useT();
   const boards = model.boards ?? [];
   return (
     <>
       <div style={styles.detailTitle}>{model.model_number}</div>
       <div style={styles.detailCrumb}>{brand.name} › {family.name}</div>
-      {model.display_name && <Field label="Display Name" value={model.display_name} />}
-      <Field label="UUID" value={<code style={styles.uuid}>{model.uuid}</code>} />
-      <Field label="Notes" value={model.notes} />
-      <Field label="Boards" value={boards.length} />
+      {model.display_name && <Field label={t('dbEditor.field.displayName', 'Display Name')} value={model.display_name} />}
+      <Field label={t('dbEditor.field.uuid', 'UUID')} value={<code style={styles.uuid}>{model.uuid}</code>} />
+      <Field label={t('dbEditor.field.notes', 'Notes')} value={model.notes} />
+      <Field label={t('dbEditor.field.boards', 'Boards')} value={boards.length} />
       <AliasList aliases={model.aliases} />
     </>
   );
 }
 
 function BoardDetail({ brand, family, model, board }: { brand: HierarchyBrand; family: HierarchyFamily; model: HierarchyModel; board: HierarchyBoard }) {
+  const t = useT();
   return (
     <>
       <div style={styles.detailTitle}>{board.board_number}</div>
       <div style={styles.detailCrumb}>{brand.name} › {family.name} › {model.model_number}</div>
-      <Field label="UUID" value={<code style={styles.uuid}>{board.uuid}</code>} />
-      <Field label="Board Name" value={board.board_name} />
-      <Field label="ODM" value={board.odm} />
-      <Field label="Number Type" value={board.board_number_type} />
-      <Field label="Source" value={board.source} />
+      <Field label={t('dbEditor.field.uuid', 'UUID')} value={<code style={styles.uuid}>{board.uuid}</code>} />
+      <Field label={t('dbEditor.field.boardName', 'Board Name')} value={board.board_name} />
+      <Field label={t('dbEditor.field.odm', 'ODM')} value={board.odm} />
+      <Field label={t('dbEditor.field.numberType', 'Number Type')} value={board.board_number_type} />
+      <Field label={t('dbEditor.field.source', 'Source')} value={board.source} />
       <Field
-        label="Source URL"
+        label={t('dbEditor.field.sourceUrl', 'Source URL')}
         value={board.source_url
           ? <a href={board.source_url} target="_blank" rel="noreferrer">{board.source_url}</a>
           : null}
       />
-      <Field label="Notes" value={board.notes} />
+      <Field label={t('dbEditor.field.notes', 'Notes')} value={board.notes} />
       <AliasList aliases={board.aliases} />
     </>
   );

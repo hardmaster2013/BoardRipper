@@ -23,6 +23,7 @@ import { log } from '../store/log-store';
 import { computePinRadius, computeEffectiveBounds } from '../store/render-settings';
 import { buildBoardScene, BOARD_COLORS } from '../renderer/board-scene';
 import { MOCK_BOARD } from '../renderer/mockup-data';
+import { useT } from '../i18n/react';
 
 export type MockupSectionId = 'outline' | 'parts' | 'pins' | 'netColors' | 'selection';
 
@@ -204,6 +205,7 @@ export function SettingsMockup({
   settings: RenderSettings;
   onElementClick?: (section: MockupSectionId) => void;
 }) {
+  const t = useT();
   const wrapperRef   = useRef<HTMLDivElement>(null);
   const pixiRef      = useRef<PixiState | null>(null);
   const settingsRef  = useRef(settings);
@@ -408,7 +410,7 @@ export function SettingsMockup({
         {zoomPct}%
       </div>
       <div className="mockup-hint">
-        scroll to zoom · drag to pan · dbl-click to fit
+        {t('settingsMockup.hint', 'scroll to zoom · drag to pan · dbl-click to fit')}
       </div>
     </div>
   );

@@ -22,6 +22,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { updateStore } from '../store/update-store';
+import { useT } from '../i18n/react';
 
 function subscribe(cb: () => void): () => void {
   return updateStore.subscribe(cb);
@@ -49,6 +50,7 @@ export function UpdateProgressOverlay() {
 }
 
 function UpdateProgressActive() {
+  const t = useT();
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const start = Date.now();
@@ -66,15 +68,18 @@ function UpdateProgressActive() {
     <div className="update-progress-overlay" role="alertdialog" aria-modal="true" aria-labelledby="update-progress-title">
       <div className="update-progress-modal">
         <div className="update-progress-spinner" aria-hidden="true" />
-        <h2 id="update-progress-title">Update in progress</h2>
-        <p>BoardRipper is restarting on the new version.</p>
+        <h2 id="update-progress-title">{t('updateProgress.overlay.title', 'Update in progress')}</h2>
+        <p>{t('updateProgress.overlay.restarting', 'BoardRipper is restarting on the new version.')}</p>
         <p className="update-progress-note">
-          Page reloads automatically when the new container responds. <span className="update-progress-elapsed">Elapsed: {elapsed}s</span>
+          {t('updateProgress.overlay.reloadNotice', 'Page reloads automatically when the new container responds.')}{' '}
+          <span className="update-progress-elapsed">{t('updateProgress.overlay.elapsed', 'Elapsed: {s}s', { s: elapsed })}</span>
         </p>
         {tailEntries.length > 0 && (
           <div className="update-progress-modal-log-wrap">
             <div className="update-progress-modal-log-label">
-              Progress log{allEntries.length > tailEntries.length ? ` (last ${tailEntries.length} of ${allEntries.length})` : ` (${tailEntries.length})`}
+              {allEntries.length > tailEntries.length
+                ? t('updateProgress.overlay.logLabelPartial', 'Progress log (last {shown} of {total})', { shown: tailEntries.length, total: allEntries.length })
+                : t('updateProgress.overlay.logLabelFull', 'Progress log ({shown})', { shown: tailEntries.length })}
             </div>
             <ol className="update-progress-modal-log">
               {tailEntries.map((entry, i) => (
@@ -86,7 +91,7 @@ function UpdateProgressActive() {
             </ol>
           </div>
         )}
-        <p className="update-progress-version">From <code>{fromVersion}</code></p>
+        <p className="update-progress-version">{t('updateProgress.overlay.fromPrefix', 'From')} <code>{fromVersion}</code></p>
       </div>
     </div>
   );

@@ -11,6 +11,7 @@
  *
  * Design: docs/specs/2026-09-29-navigation-history-design.md §6.
  */
+import { t } from '../i18n';
 import { boardStore } from './board-store';
 import { pdfStore } from './pdf-store';
 import { navHistoryStore } from './nav-history-store';
@@ -60,7 +61,7 @@ function restoreBoard(entry: NavEntry, place: BoardPlace): boolean {
     const upper = place.part.toUpperCase();
     const part = tab.board.parts.find(p => p.name.toUpperCase() === upper);
     if (!part) {
-      boardStore.addToast(`${place.part} is not on this board any more`, 'info');
+      boardStore.addToast(t('navHistory.partNotFound', '{part} is not on this board any more', { part: place.part }), 'info');
       log.ui.warn(`history: ${place.part} not found on ${tab.fileName}`);
     } else {
       let pinIndex: number | null = null;
@@ -157,13 +158,13 @@ export function historyJumpTo(id: number): boolean {
   if (!entryReachable(e)) {
     const fileId = e.place?.fileId;
     if (fileId == null) {
-      boardStore.addToast(`${e.place?.fileName ?? 'That file'} is closed — open it to return here`, 'info');
+      boardStore.addToast(t('navHistory.fileClosed', '{file} is closed — open it to return here', { file: e.place?.fileName ?? t('navHistory.thatFile', 'That file') }), 'info');
       return false;
     }
-    boardStore.addToast(`Opening ${e.place?.fileName}…`, 'info', undefined, 3000);
+    boardStore.addToast(t('navHistory.opening', 'Opening {file}…', { file: e.place?.fileName }), 'info', undefined, 3000);
     openLibraryFileById(fileId, e.place?.kind === 'pdf' ? e.place.page : undefined)
       .then(() => { setTimeout(() => historyJumpTo(id), 400); })
-      .catch(err => { log.ui.warn('history: reopen failed', err); boardStore.addToast(`Could not open ${e.place?.fileName}`, 'error'); });
+      .catch(err => { log.ui.warn('history: reopen failed', err); boardStore.addToast(t('navHistory.couldNotOpen', 'Could not open {file}', { file: e.place?.fileName }), 'error'); });
     return false;
   }
   navHistoryStore.touchCurrentCamera();

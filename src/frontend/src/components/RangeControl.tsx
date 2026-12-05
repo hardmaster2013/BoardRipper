@@ -15,6 +15,7 @@
  */
 import { useCallback, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { ratioToValue, valueToRatio, keyboardDelta } from './range-math';
+import { useT } from '../i18n/react';
 
 export interface RangeControlProps {
   value: number;
@@ -40,6 +41,7 @@ const DRAG_THRESHOLD_PX = 4;
 export function RangeControl({
   value, min, max, step, onChange, on, onToggle, defaultValue, ariaLabel, onDragChange, className, testId,
 }: RangeControlProps) {
+  const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ onThumb: boolean; moved: number; downX: number; active: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -114,7 +116,7 @@ export function RangeControl({
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
-      aria-valuetext={isOff ? `off, ${value}` : String(value)}
+      aria-valuetext={isOff ? t('rangeControl.ariaOffValue', 'off, {value}', { value }) : String(value)}
       data-testid={testId}
       data-on={toggleMode ? String(!isOff) : undefined}
       onPointerDown={onPointerDown}

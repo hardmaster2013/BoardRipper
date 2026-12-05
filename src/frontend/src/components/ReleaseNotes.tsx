@@ -13,6 +13,7 @@
  * component-info copies did before ComponentInfoBody unified them.
  */
 import { useState } from 'react';
+import { useT } from '../i18n/react';
 
 export interface ReleaseNotesProps {
   /** Raw notes text from the manifest. */
@@ -24,6 +25,7 @@ export interface ReleaseNotesProps {
 }
 
 export function ReleaseNotes({ notes, maxLines }: ReleaseNotesProps) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   // Blank lines are structure, not content — they render to nothing, so
   // counting them would make a clipped preview look arbitrarily short.
@@ -40,7 +42,9 @@ export function ReleaseNotes({ notes, maxLines }: ReleaseNotesProps) {
           className="release-notes-toggle"
           onClick={() => setExpanded(v => !v)}
         >
-          {clipped ? `Show all (${lines.length} lines)` : 'Show less'}
+          {clipped
+            ? t('releaseNotes.toggle.showAll', '{n, plural, one {Show all (# line)} other {Show all (# lines)}}', { n: lines.length })
+            : t('releaseNotes.toggle.showLess', 'Show less')}
         </button>
       )}
     </div>

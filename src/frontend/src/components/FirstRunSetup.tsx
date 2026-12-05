@@ -17,6 +17,7 @@ import { useDatabank } from '../hooks/useDatabank';
 import { obdStore } from '../store/obd-store';
 import { isLiteBuild } from '../store/build-mode';
 import { log } from '../store/log-store';
+import { useT } from '../i18n/react';
 
 export function FirstRunSetup() {
   const fr = useSyncExternalStore((cb) => firstRunStore.subscribe(cb), firstRunStore.getSnapshot);
@@ -41,6 +42,7 @@ export function FirstRunSetup() {
 }
 
 function FirstRunBody({ neverIndexed }: { neverIndexed: boolean }) {
+  const t = useT();
   const { libraryPath } = useDatabank();
   const [folders, setFolders] = useState<string[] | null>(null);
   const [bind, setBind] = useState(true);
@@ -77,35 +79,35 @@ function FirstRunBody({ neverIndexed }: { neverIndexed: boolean }) {
   };
 
   const folderText = folders === null ? '…'
-    : folders.length === 0 ? 'nothing mounted yet'
-    : folders.slice(0, 6).join(', ') + (folders.length > 6 ? `, +${folders.length - 6}` : '');
+    : folders.length === 0 ? t('firstRun.setup.foldersEmpty', 'nothing mounted yet')
+    : folders.slice(0, 6).join(', ') + (folders.length > 6 ? t('firstRun.setup.foldersMore', ', +{count}', { count: folders.length - 6 }) : '');
 
   return (
     <div className="library-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="firstrun-title" data-testid="firstrun-modal">
       <div className="library-modal library-modal-wide firstrun-modal">
-        <div className="library-modal-title" id="firstrun-title">Set up your library</div>
+        <div className="library-modal-title" id="firstrun-title">{t('firstRun.setup.title', 'Set up your library')}</div>
         <div className="library-modal-filename">
-          BoardRipper reads the folders mounted at <code>{libraryPath ?? '/library'}</code>. Nothing is imported or copied.
-          {' '}Mounted: <span data-testid="firstrun-folders">{folderText}</span>
+          {t('firstRun.setup.introPrefix', 'BoardRipper reads the folders mounted at')} <code>{libraryPath ?? '/library'}</code>{t('firstRun.setup.introSuffix', '. Nothing is imported or copied.')}
+          {' '}{t('firstRun.setup.mountedLabel', 'Mounted:')} <span data-testid="firstrun-folders">{folderText}</span>
           {folders !== null && folders.length === 0 && (
-            <span className="firstrun-warn"> — mount your board folders as subfolders of <code>/library</code> (see Getting started) and reload.</span>
+            <span className="firstrun-warn"> {t('firstRun.setup.warnPrefix', '— mount your board folders as subfolders of')} <code>/library</code> {t('firstRun.setup.warnSuffix', '(see Getting started) and reload.')}</span>
           )}
         </div>
 
         <ol className="firstrun-steps">
           <li>
-            <b>Index files</b>
-            <span>Walks the folders and builds the board and PDF list. About 200 files a second; everything else depends on it. Starts when you press Start.</span>
+            <b>{t('firstRun.setup.step1Title', 'Index files')}</b>
+            <span>{t('firstRun.setup.step1Desc', 'Walks the folders and builds the board and PDF list. About 200 files a second; everything else depends on it. Starts when you press Start.')}</span>
           </li>
           <li>
-            <b>Index PDF text</b>
-            <span>Extracts the text of every schematic for full-text search. Slow, runs in the background, starts by itself when step 1 finishes. Nothing to click.</span>
+            <b>{t('firstRun.setup.step2Title', 'Index PDF text')}</b>
+            <span>{t('firstRun.setup.step2Desc', 'Extracts the text of every schematic for full-text search. Slow, runs in the background, starts by itself when step 1 finishes. Nothing to click.')}</span>
           </li>
           <li>
             <label className="welcome-check">
               <input type="checkbox" checked={bind} onChange={e => setBind(e.target.checked)} data-testid="firstrun-bind" />
               <span className="welcome-check-text">
-                <b>Link boards to their PDFs automatically</b> — by name, board number, similarity, or the only PDF in a folder. Rules and a preview live in Settings ▸ Library.
+                <b>{t('firstRun.setup.bindTitle', 'Link boards to their PDFs automatically')}</b> {t('firstRun.setup.bindDesc', '— by name, board number, similarity, or the only PDF in a folder. Rules and a preview live in Settings ▸ Library.')}
               </span>
             </label>
           </li>
@@ -113,8 +115,8 @@ function FirstRunBody({ neverIndexed }: { neverIndexed: boolean }) {
             <label className="welcome-check">
               <input type="checkbox" checked={obd} onChange={e => setObd(e.target.checked)} data-testid="firstrun-obd" />
               <span className="welcome-check-text">
-                <b>Download OpenBoardData</b> — community diode and voltage readings for about a hundred boards, a couple of minutes, from{' '}
-                <a href="https://openboarddata.org" target="_blank" rel="noopener noreferrer">openboarddata.org</a> under the ODbL licence. Readings appear on matching boards by themselves.
+                <b>{t('firstRun.setup.obdTitle', 'Download OpenBoardData')}</b> {t('firstRun.setup.obdDescPrefix', '— community diode and voltage readings for about a hundred boards, a couple of minutes, from')}{' '}
+                <a href="https://openboarddata.org" target="_blank" rel="noopener noreferrer">openboarddata.org</a> {t('firstRun.setup.obdDescSuffix', 'under the ODbL licence. Readings appear on matching boards by themselves.')}
               </span>
             </label>
           </li>
@@ -122,18 +124,18 @@ function FirstRunBody({ neverIndexed }: { neverIndexed: boolean }) {
 
         <label className="welcome-check firstrun-rescan">
           <input type="checkbox" checked={rescan} onChange={e => setRescan(e.target.checked)} data-testid="firstrun-rescan" />
-          <span className="welcome-check-text"><b>Re-index on every start</b> — picks up files added since the last run.</span>
+          <span className="welcome-check-text"><b>{t('firstRun.setup.rescanTitle', 'Re-index on every start')}</b> {t('firstRun.setup.rescanDesc', '— picks up files added since the last run.')}</span>
         </label>
 
         <div className="library-modal-actions">
           {neverIndexed && (
             <button type="button" className="welcome-never-btn" onClick={() => firstRunStore.neverAgain()} disabled={busy}>
-              Don&apos;t show again
+              {t('firstRun.setup.neverAgain', "Don't show again")}
             </button>
           )}
-          <button type="button" onClick={() => firstRunStore.skip()} disabled={busy}>Skip for now</button>
+          <button type="button" onClick={() => firstRunStore.skip()} disabled={busy}>{t('firstRun.setup.skip', 'Skip for now')}</button>
           <button type="button" className="library-modal-save" onClick={start} disabled={busy} data-testid="firstrun-start">
-            {busy ? 'Starting…' : 'Start'}
+            {busy ? t('firstRun.setup.starting', 'Starting…') : t('firstRun.setup.start', 'Start')}
           </button>
         </div>
       </div>

@@ -9,8 +9,10 @@
  */
 import { useSidebarState } from '../hooks/useSidebarState';
 import { setSidebarRail, setSidebarCaptions, setSidebarAutoHide, flipSidebarSide } from './Sidebar.utils';
+import { useT } from '../i18n/react';
 
 export function SidebarNavSwitch() {
+  const t = useT();
   const { rail, captions, autoHide, side } = useSidebarState();
   return (
     <div data-testid="sidebar-nav-switch">
@@ -21,7 +23,7 @@ export function SidebarNavSwitch() {
           data-testid="sidebar-nav-rail"
           onClick={() => setSidebarRail(true)}
         >
-          Icon rail
+          {t('sidebarNav.tab.rail', 'Icon rail')}
         </button>
         <button
           type="button"
@@ -29,26 +31,26 @@ export function SidebarNavSwitch() {
           data-testid="sidebar-nav-strip"
           onClick={() => setSidebarRail(false)}
         >
-          Text tabs
+          {t('sidebarNav.tab.strip', 'Text tabs')}
         </button>
       </div>
 
       <div className="settings-row settings-toggle-row" style={{ alignItems: 'center' }}>
-        <span className="settings-label">Side</span>
+        <span className="settings-label">{t('sidebarNav.side.label', 'Side')}</span>
         <div style={{ display: 'flex', gap: 4 }}>
           <button type="button" className={`library-tab ${side === 'left' ? 'active' : ''}`}
             data-testid="sidebar-nav-side-left"
-            onClick={() => { if (side !== 'left') flipSidebarSide(); }}>Left</button>
+            onClick={() => { if (side !== 'left') flipSidebarSide(); }}>{t('sidebarNav.side.left', 'Left')}</button>
           <button type="button" className={`library-tab ${side === 'right' ? 'active' : ''}`}
             data-testid="sidebar-nav-side-right"
-            onClick={() => { if (side !== 'right') flipSidebarSide(); }}>Right</button>
+            onClick={() => { if (side !== 'right') flipSidebarSide(); }}>{t('sidebarNav.side.right', 'Right')}</button>
         </div>
       </div>
 
       {rail && (
         <>
           <label className="settings-row settings-toggle-row" style={{ cursor: 'pointer' }}>
-            <span className="settings-label">Captions under icons</span>
+            <span className="settings-label">{t('sidebarNav.captions.label', 'Captions under icons')}</span>
             <input
               type="checkbox"
               checked={captions}
@@ -57,8 +59,8 @@ export function SidebarNavSwitch() {
             />
           </label>
           <label className="settings-row settings-toggle-row" style={{ cursor: 'pointer' }}
-            title="The panel opens over the board instead of pushing it, and hides again when you click into the board">
-            <span className="settings-label">Auto-hide</span>
+            title={t('sidebarNav.autoHide.title', 'The panel opens over the board instead of pushing it, and hides again when you click into the board')}>
+            <span className="settings-label">{t('sidebarNav.autoHide.label', 'Auto-hide')}</span>
             <input
               type="checkbox"
               checked={autoHide}
@@ -70,8 +72,8 @@ export function SidebarNavSwitch() {
       )}
       <p className="settings-hint" style={{ margin: '4px 0 0' }}>
         {rail
-          ? 'Click a rail icon to open it; click the active one to hide the sidebar. The toolbar button cycles icons only → hidden → open. Right-click the rail for the same options.'
-          : 'The original tab strip inside the sidebar, with the toolbar button and the edge arrow to show or hide it.'}
+          ? t('sidebarNav.hint.rail', 'Click a rail icon to open it; click the active one to hide the sidebar. The toolbar button cycles icons only → hidden → open. Right-click the rail for the same options.')
+          : t('sidebarNav.hint.strip', 'The original tab strip inside the sidebar, with the toolbar button and the edge arrow to show or hide it.')}
       </p>
     </div>
   );

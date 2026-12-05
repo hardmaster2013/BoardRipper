@@ -20,6 +20,7 @@
 
 import { useSyncExternalStore, useState } from 'react';
 import { fzKeyStore, FZ_KEY_SOURCES, KEY_KIND_LABEL } from '../store/fz-key-store';
+import { useT } from '../i18n/react';
 
 function subscribe(cb: () => void) {
   return fzKeyStore.subscribe(cb);
@@ -32,6 +33,7 @@ export function FZKeyDialog() {
 }
 
 function FZKeyDialogBody() {
+  const t = useT();
   const kind = useSyncExternalStore(subscribe, () => fzKeyStore.dialogKind);
   const hasKey = useSyncExternalStore(subscribe, () => fzKeyStore.hasKey(kind));
   const label = KEY_KIND_LABEL[kind];
@@ -45,47 +47,43 @@ function FZKeyDialogBody() {
     const err = await fzKeyStore.fetchAndApply();
     setBusy(false);
     if (err) setError(err);
-    else { setInfo('Key fetched and validated.'); window.setTimeout(() => fzKeyStore.closeDialog(), 500); }
+    else { setInfo(t('fzKey.status.fetched', 'Key fetched and validated.')); window.setTimeout(() => fzKeyStore.closeDialog(), 500); }
   };
 
   const onSave = () => {
     setError(null); setInfo(null);
     const err = fzKeyStore.setKeyFromText(pasted, kind);
     if (err) setError(err);
-    else { setInfo('Key saved.'); window.setTimeout(() => fzKeyStore.closeDialog(), 500); }
+    else { setInfo(t('fzKey.status.saved', 'Key saved.')); window.setTimeout(() => fzKeyStore.closeDialog(), 500); }
   };
 
   return (
     <div className="library-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="fz-key-title">
       <div className="library-modal library-modal-wide">
-        <div className="library-modal-title" id="fz-key-title">{label} decryption key required</div>
+        <div className="library-modal-title" id="fz-key-title">{t('fzKey.title', '{label} decryption key required', { label })}</div>
         <div className="library-modal-filename">
-          {label} boardview files are RC6-encrypted. BoardRipper does not ship the key —
+          {t('fzKey.description.intro', '{label} boardview files are RC6-encrypted. BoardRipper does not ship the key —', { label })}
+          {' '}
           {kind === 'fz'
-            ? ' fetch it from a public mirror or paste it from any source you trust.'
-            : ' paste it from any source you trust. This one has no public mirror here, and no parity fingerprint to check it against, so it is accepted on structure and proven when a file actually decrypts with it.'}
-          {hasKey && ' A key is already stored.'}
+            ? t('fzKey.description.fzHint', 'fetch it from a public mirror or paste it from any source you trust.')
+            : t('fzKey.description.caeHint', 'paste it from any source you trust. This one has no public mirror here, and no parity fingerprint to check it against, so it is accepted on structure and proven when a file actually decrypts with it.')}
+          {hasKey && <> {t('fzKey.description.alreadyStored', 'A key is already stored.')}</>}
         </div>
 
         <details>
           <summary style={{ cursor: 'pointer', fontSize: 11, color: 'var(--text-secondary)' }}>
-            Why isn't the key bundled?
+            {t('fzKey.whyNotBundled', "Why isn't the key bundled?")}
           </summary>
           <div className="library-modal-filename" style={{ marginTop: 6 }}>
-            Anti-circumvention laws in some jurisdictions — DMCA §1201 in the US,
-            InfoSoc Directive Art. 6 / CDSM in the EU — restrict the distribution
-            of tools that decrypt protected files, even for repair or
-            interoperability. Upstream OpenBoardView takes the same position
-            (<code>FZFile::getBuiltinKey()</code> returns empty). The key is
-            mirrored publicly on GitHub; retrieving and using it is the user's
-            decision, not BoardRipper's. BoardRipper makes no legal claim to
-            the key and provides no warranty for its use.
+            {t('fzKey.legal.prefix', 'Anti-circumvention laws in some jurisdictions — DMCA §1201 in the US, InfoSoc Directive Art. 6 / CDSM in the EU — restrict the distribution of tools that decrypt protected files, even for repair or interoperability. Upstream OpenBoardView takes the same position (')}
+            <code>FZFile::getBuiltinKey()</code>
+            {t('fzKey.legal.suffix', " returns empty). The key is mirrored publicly on GitHub; retrieving and using it is the user's decision, not BoardRipper's. BoardRipper makes no legal claim to the key and provides no warranty for its use.")}
           </div>
         </details>
 
 
         {kind === 'fz' && <div className="library-modal-field">
-          <span>Fetch from a public GitHub mirror (tries {FZ_KEY_SOURCES.length} in order)</span>
+          <span>{t('fzKey.fetch.label', 'Fetch from a public GitHub mirror (tries {n} in order)', { n: FZ_KEY_SOURCES.length })}</span>
           <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
             <button
               type="button"
@@ -94,21 +92,23 @@ function FZKeyDialogBody() {
               disabled={busy}
               style={{ padding: '4px 12px', borderRadius: 3, cursor: busy ? 'not-allowed' : 'pointer', fontSize: 12 }}
             >
-              {busy ? 'Fetching…' : 'Fetch'}
+              {busy ? t('fzKey.fetch.fetching', 'Fetching…') : t('fzKey.fetch.button', 'Fetch')}
             </button>
             {FZ_KEY_SOURCES.map((s, i) => (
               <a key={s.url} href={s.url} target="_blank" rel="noreferrer noopener" style={{ fontSize: 11, color: 'var(--accent)' }}>
-                {i === 0 ? 'primary' : `mirror ${i + 1}`}
+                {i === 0 ? t('fzKey.fetch.primary', 'primary') : t('fzKey.fetch.mirror', 'mirror {n}', { n: i + 1 })}
               </a>
             ))}
           </div>
         </div>}
 
         <div className="library-modal-field">
-          <span>{kind === 'fz' ? 'Or paste' : 'Paste'} 44 hex words (0x… tokens, any whitespace)</span>
+          <span>{kind === 'fz'
+            ? t('fzKey.paste.labelFz', 'Or paste 44 hex words (0x… tokens, any whitespace)')
+            : t('fzKey.paste.labelCae', 'Paste 44 hex words (0x… tokens, any whitespace)')}</span>
           <textarea
             spellCheck={false}
-            placeholder="0x25d8d248 0xe1502405 0x56b5d486 0x69213fe0&#10;…44 words total…"
+            placeholder={t('fzKey.paste.placeholder', '0x25d8d248 0xe1502405 0x56b5d486 0x69213fe0\n…44 words total…')}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
           />
@@ -119,15 +119,15 @@ function FZKeyDialogBody() {
 
         <div className="library-modal-actions">
           {hasKey && (
-            <button type="button" onClick={() => { fzKeyStore.clearKey(kind); setInfo('Stored key cleared.'); }} disabled={busy}>
-              Clear stored
+            <button type="button" onClick={() => { fzKeyStore.clearKey(kind); setInfo(t('fzKey.status.cleared', 'Stored key cleared.')); }} disabled={busy}>
+              {t('fzKey.action.clearStored', 'Clear stored')}
             </button>
           )}
           <button type="button" onClick={() => fzKeyStore.closeDialog()} disabled={busy}>
-            {hasKey ? 'Close' : 'Cancel'}
+            {hasKey ? t('fzKey.action.close', 'Close') : t('fzKey.action.cancel', 'Cancel')}
           </button>
           <button type="button" className="library-modal-save" onClick={onSave} disabled={busy || pasted.trim().length === 0}>
-            Validate & save
+            {t('fzKey.action.validateSave', 'Validate & save')}
           </button>
         </div>
       </div>

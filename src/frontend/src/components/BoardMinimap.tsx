@@ -38,6 +38,7 @@ import { useNavHistory } from '../hooks/useNavHistory';
 import { minimapTrail, MINIMAP_TRAIL_LIMIT, type TrailItem } from '../store/minimap-trail';
 import { partOnRootSide } from '../store/minimap-sides';
 import type { BoardData } from '../parsers/types';
+import { useT } from '../i18n/react';
 
 /** The map's box at Size 100 %; `minimapScale` multiplies it. */
 const MAX_W = 220;
@@ -359,6 +360,7 @@ function paintWorklist(ctx: CanvasRenderingContext2D, model: Model, wl: Worklist
 }
 
 export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: BoardRenderer | null; tabId?: number | null; mode: 'always' | 'onPan' | 'off' }) {
+  const t = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   /** Marks layer over the board image: trail / worklist marks and the view
    *  box. The opacity setting fades the board image and the frame only, so
@@ -509,9 +511,9 @@ export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: Board
           if (hideTimer.current) clearTimeout(hideTimer.current);
           const arm = () => {
             hideTimer.current = setTimeout(() => {
-              const t = performance.now();
-              if (hovering.current) { activity.current.touch(t); arm(); return; }
-              if (!activity.current.visible(t)) setShown(false); else arm();
+              const nowTs = performance.now();
+              if (hovering.current) { activity.current.touch(nowTs); arm(); return; }
+              if (!activity.current.visible(nowTs)) setShown(false); else arm();
             }, Math.max(50, (activity.current.hideAt() ?? now) - performance.now() + 10));
           };
           arm();
@@ -544,8 +546,8 @@ export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: Board
   }, [nav]);
   useEffect(() => {
     if (!modeFlash) return;
-    const t = setTimeout(() => setModeFlash(0), 1400);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setModeFlash(0), 1400);
+    return () => clearTimeout(timer);
   }, [modeFlash]);
   const wlKeys = worklistStepKeys(wl);
   const own = tabState(tabId);
@@ -724,45 +726,45 @@ export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: Board
       onLostPointerCapture={() => { dragging.current = false; markActive(); }}
     >
       <div className="minimap-head" data-testid="minimap-head" data-nav={nav}
-        title="Drag to move the map" onPointerDown={onHeadPointerDown}>
-        <button type="button" data-testid="minimap-history-back" aria-label={nav === 'worklist' ? 'Previous row' : 'Back'}
-          title={nav === 'worklist' ? 'Previous worklist row · ←' : 'Back · history of all boards and PDFs · ←'}
+        title={t('boardMinimap.header.dragHint', 'Drag to move the map')} onPointerDown={onHeadPointerDown}>
+        <button type="button" data-testid="minimap-history-back" aria-label={nav === 'worklist' ? t('boardMinimap.aria.previousRow', 'Previous row') : t('boardMinimap.aria.back', 'Back')}
+          title={nav === 'worklist' ? t('boardMinimap.tooltip.previousRow', 'Previous worklist row · ←') : t('boardMinimap.tooltip.back', 'Back · history of all boards and PDFs · ←')}
           disabled={nav === 'worklist' ? !wlPrev : !history.canBack}
           onClick={() => nav === 'worklist' ? goWl(wlPrev) : historyBack()}>
           <IconChevronLeft size={ICON} stroke={2.2} />
         </button>
-        <button type="button" data-testid="minimap-history-forward" aria-label={nav === 'worklist' ? 'Next row' : 'Forward'}
-          title={nav === 'worklist' ? (wlAt < 0 ? 'Start at the first worklist row · →' : 'Next worklist row · →') : 'Forward · history of all boards and PDFs · →'}
+        <button type="button" data-testid="minimap-history-forward" aria-label={nav === 'worklist' ? t('boardMinimap.aria.nextRow', 'Next row') : t('boardMinimap.aria.forward', 'Forward')}
+          title={nav === 'worklist' ? (wlAt < 0 ? t('boardMinimap.tooltip.startFirstRow', 'Start at the first worklist row · →') : t('boardMinimap.tooltip.nextRow', 'Next worklist row · →')) : t('boardMinimap.tooltip.forward', 'Forward · history of all boards and PDFs · →')}
           disabled={nav === 'worklist' ? !wlNext : !history.canForward}
           onClick={() => nav === 'worklist' ? goWl(wlNext) : historyForward()}>
           <IconChevronRight size={ICON} stroke={2.2} />
         </button>
         <span className={`minimap-head-mode${modeFlash ? ' flash' : ''}`} data-testid="minimap-mode"
-          title={nav === 'worklist' ? (wl ? `Worklist “${wl.name}”` : 'No worklist loaded on this board') : 'History of all boards and PDFs'}>
+          title={nav === 'worklist' ? (wl ? t('boardMinimap.tooltip.worklistNamed', 'Worklist “{name}”', { name: wl.name }) : t('boardMinimap.tooltip.noWorklistOnBoard', 'No worklist loaded on this board')) : t('boardMinimap.tooltip.historyAll', 'History of all boards and PDFs')}>
           <span className="minimap-head-name" translate={nav === 'worklist' && wl ? 'no' : undefined}>
-            {nav === 'worklist' ? (wl ? (wl.name || 'Worklist') : 'No worklist') : 'History'}
+            {nav === 'worklist' ? (wl ? (wl.name || t('boardMinimap.label.worklistFallback', 'Worklist')) : t('boardMinimap.label.noWorklist', 'No worklist')) : t('boardMinimap.label.history', 'History')}
           </span>
           {nav === 'worklist' && wl && (
             <span className="minimap-head-pos" data-testid="minimap-wl-pos" translate="no">
-              {wlKeys.length === 0 ? 'empty' : wlAt < 0 ? String(wlKeys.length) : `${wlAt + 1}/${wlKeys.length}`}
+              {wlKeys.length === 0 ? t('boardMinimap.label.empty', 'empty') : wlAt < 0 ? String(wlKeys.length) : `${wlAt + 1}/${wlKeys.length}`}
             </span>
           )}
         </span>
-        <span className="minimap-head-seg" role="group" aria-label="Map shows">
+        <span className="minimap-head-seg" role="group" aria-label={t('boardMinimap.aria.mapShows', 'Map shows')}>
           <button type="button" data-testid="minimap-nav-history" aria-pressed={nav === 'history'}
-            className={nav === 'history' ? 'on' : ''} title="Show history: back / forward and recent visits"
+            className={nav === 'history' ? 'on' : ''} title={t('boardMinimap.tooltip.showHistoryMode', 'Show history: back / forward and recent visits')}
             onClick={() => renderSettingsStore.setMinimapNav('history')}>
             <IconHistory size={ICON} stroke={2} />
           </button>
           <button type="button" data-testid="minimap-nav-worklist" aria-pressed={nav === 'worklist'}
-            className={nav === 'worklist' ? 'on' : ''} title={loadedWl ? `Show worklist: step through “${loadedWl.name}”` : 'Show worklist: none loaded on this board'}
+            className={nav === 'worklist' ? 'on' : ''} title={loadedWl ? t('boardMinimap.tooltip.showWorklistNamed', 'Show worklist: step through “{name}”', { name: loadedWl.name }) : t('boardMinimap.tooltip.showWorklistNone', 'Show worklist: none loaded on this board')}
             onClick={() => renderSettingsStore.setMinimapNav('worklist')}>
             <IconChecklist size={ICON} stroke={2} />
           </button>
         </span>
         {(() => {
-          const label = nav === 'history' ? 'Open the History tab'
-            : wl ? `Open worklist “${wl.name}”` : 'Open Tools ▸ Worklists';
+          const label = nav === 'history' ? t('boardMinimap.aria.openHistoryTab', 'Open the History tab')
+            : wl ? t('boardMinimap.aria.openWorklistNamed', 'Open worklist “{name}”', { name: wl.name }) : t('boardMinimap.aria.openToolsWorklists', 'Open Tools ▸ Worklists');
           return (
             <button type="button" data-testid="minimap-open-tab" aria-label={label} title={label}
               onClick={() => {
@@ -782,7 +784,7 @@ export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: Board
           <div key={modeFlash} className="minimap-mode-banner" data-testid="minimap-mode-banner" data-nav={nav}>
             {nav === 'worklist' ? <IconChecklist size={15} stroke={2} /> : <IconHistory size={15} stroke={2} />}
             <span translate={nav === 'worklist' && wl ? 'no' : undefined}>
-              {nav === 'worklist' ? (wl ? wl.name || 'Worklist' : 'No worklist loaded') : 'History'}
+              {nav === 'worklist' ? (wl ? wl.name || t('boardMinimap.label.worklistFallback', 'Worklist') : t('boardMinimap.banner.noWorklistLoaded', 'No worklist loaded')) : t('boardMinimap.label.history', 'History')}
             </span>
           </div>
         )}
@@ -793,47 +795,47 @@ export function BoardMinimap({ renderer, tabId = null, mode }: { renderer: Board
         x={menu.x}
         y={menu.y}
         onClose={() => setMenu(null)}
-        ariaLabel="Minimap"
+        ariaLabel={t('boardMinimap.menu.ariaLabel', 'Minimap')}
         testId="minimap-menu"
         items={[
-          { kind: 'header', label: 'Position' },
-          { kind: 'check', label: 'Left', checked: position === 'left', testId: 'minimap-pos-left', onSelect: pick('left') },
-          { kind: 'check', label: 'Centre', checked: position === 'center', testId: 'minimap-pos-center', onSelect: pick('center') },
-          { kind: 'check', label: 'Right', checked: position === 'right', testId: 'minimap-pos-right', onSelect: pick('right') },
-          { kind: 'check', label: 'Float · click to put it down', checked: position === 'floating', testId: 'minimap-pos-floating', onSelect: pick('floating') },
+          { kind: 'header', label: t('boardMinimap.menu.positionHeader', 'Position') },
+          { kind: 'check', label: t('boardMinimap.menu.positionLeft', 'Left'), checked: position === 'left', testId: 'minimap-pos-left', onSelect: pick('left') },
+          { kind: 'check', label: t('boardMinimap.menu.positionCenter', 'Centre'), checked: position === 'center', testId: 'minimap-pos-center', onSelect: pick('center') },
+          { kind: 'check', label: t('boardMinimap.menu.positionRight', 'Right'), checked: position === 'right', testId: 'minimap-pos-right', onSelect: pick('right') },
+          { kind: 'check', label: t('boardMinimap.menu.positionFloat', 'Float · click to put it down'), checked: position === 'floating', testId: 'minimap-pos-floating', onSelect: pick('floating') },
           { kind: 'sep' },
-          { kind: 'header', label: 'Show' },
-          { kind: 'check', label: 'While panning', checked: curMode === 'onPan', testId: 'minimap-show-onPan', onSelect: show('onPan') },
-          { kind: 'check', label: 'Always', checked: curMode === 'always', testId: 'minimap-show-always', onSelect: show('always') },
-          { kind: 'check', label: 'Off', checked: curMode === 'off', testId: 'minimap-show-off', onSelect: show('off') },
+          { kind: 'header', label: t('boardMinimap.menu.showHeader', 'Show') },
+          { kind: 'check', label: t('boardMinimap.menu.showOnPan', 'While panning'), checked: curMode === 'onPan', testId: 'minimap-show-onPan', onSelect: show('onPan') },
+          { kind: 'check', label: t('boardMinimap.menu.showAlways', 'Always'), checked: curMode === 'always', testId: 'minimap-show-always', onSelect: show('always') },
+          { kind: 'check', label: t('boardMinimap.menu.showOff', 'Off'), checked: curMode === 'off', testId: 'minimap-show-off', onSelect: show('off') },
           { kind: 'sep' },
           {
-            kind: 'check', label: 'Show history', testId: 'minimap-show-history',
-            hint: 'The parts and views you visited on this board in this session, newest strongest',
+            kind: 'check', label: t('boardMinimap.menu.showHistoryLabel', 'Show history'), testId: 'minimap-show-history',
+            hint: t('boardMinimap.menu.showHistoryHint', 'The parts and views you visited on this board in this session, newest strongest'),
             checked: settings.minimapShowHistory !== false,
             onSelect: () => renderSettingsStore.setMinimapShowHistory(settings.minimapShowHistory === false),
           },
           {
-            kind: 'range', label: 'Steps', testId: 'minimap-history-steps',
+            kind: 'range', label: t('boardMinimap.menu.stepsLabel', 'Steps'), testId: 'minimap-history-steps',
             value: settings.minimapHistorySteps ?? 8, min: 2, max: 20, step: 1,
             onChange: v => renderSettingsStore.setMinimapHistorySteps(v),
           },
           { kind: 'sep' },
           {
-            kind: 'range', label: 'Size', testId: 'minimap-size',
+            kind: 'range', label: t('boardMinimap.menu.sizeLabel', 'Size'), testId: 'minimap-size',
             value: Math.round((settings.minimapScale ?? 1) * 100), min: 60, max: 200, step: 10,
             format: v => `${v} %`,
             onChange: v => renderSettingsStore.setMinimapScale(v / 100),
           },
           {
-            kind: 'range', label: 'Opacity', testId: 'minimap-opacity',
+            kind: 'range', label: t('boardMinimap.menu.opacityLabel', 'Opacity'), testId: 'minimap-opacity',
             value: Math.round((settings.minimapOpacity ?? 1) * 100), min: 20, max: 100, step: 5,
             format: v => `${v} %`,
             onChange: v => renderSettingsStore.setMinimapOpacity(v / 100),
           },
           {
-            kind: 'check', label: 'Full strength while in use', testId: 'minimap-opaque-active',
-            hint: 'While the board is panned or the map is dragged',
+            kind: 'check', label: t('boardMinimap.menu.opaqueActiveLabel', 'Full strength while in use'), testId: 'minimap-opaque-active',
+            hint: t('boardMinimap.menu.opaqueActiveHint', 'While the board is panned or the map is dragged'),
             checked: settings.minimapOpaqueWhileActive !== false,
             onSelect: () => renderSettingsStore.setMinimapOpaqueWhileActive(settings.minimapOpaqueWhileActive === false),
           },

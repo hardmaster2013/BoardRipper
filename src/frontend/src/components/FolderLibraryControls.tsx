@@ -4,6 +4,7 @@ import { databankStore } from '../store/databank-store';
 import { useDatabank } from '../hooks/useDatabank';
 import { boardStore } from '../store/board-store';
 import { showSidebarTab } from './Sidebar.utils';
+import { useT } from '../i18n/react';
 
 /**
  * The user-facing half of the local-folder library (`store/folder-library.ts`)
@@ -17,12 +18,12 @@ import { showSidebarTab } from './Sidebar.utils';
 
 /** A scan that finds nothing looks exactly like a scan that did not run, so
  *  it says so; a scan that found something confirms it in the same place. */
-function reportScan(rootName: string, count: number): void {
+function reportScan(t: ReturnType<typeof useT>, rootName: string, count: number): void {
   if (count > 0) {
-    boardStore.addToast(`Library: ${rootName} — ${count} file${count === 1 ? '' : 's'}`, 'info');
+    boardStore.addToast(t('folderLibrary.toast.scanned', 'Library: {root} — {n, plural, one {# file} other {# files}}', { root: rootName, n: count }), 'info');
   } else {
     boardStore.addToast(
-      `No boards or PDFs in "${rootName}". Pick the folder that holds them, or one above it.`,
+      t('folderLibrary.toast.scanEmpty', 'No boards or PDFs in "{root}". Pick the folder that holds them, or one above it.', { root: rootName }),
       'error',
     );
   }
@@ -31,6 +32,7 @@ function reportScan(rootName: string, count: number): void {
 /** Shared by the empty state and the chip: opens whichever picker this
  *  browser has. Returns a ref to attach to the hidden input. */
 function useFolderPicker(testId: string) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -76,9 +78,9 @@ function useFolderPicker(testId: string) {
     let ok = false;
     try {
       ok = await databankStore.adoptFolderFiles(list);
-      reportScan(databankStore.folderState.kind === 'none' ? '' : databankStore.folderState.rootName, databankStore.files.length);
+      reportScan(t, databankStore.folderState.kind === 'none' ? '' : databankStore.folderState.rootName, databankStore.files.length);
     } catch (err) {
-      boardStore.addToast(`Could not read that folder: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      boardStore.addToast(t('folderLibrary.toast.readFailed', 'Could not read that folder: {error}', { error: err instanceof Error ? err.message : String(err) }), 'error');
     } finally {
       setBusy(false);
       // Let the same folder be picked again (change events need a new value).
@@ -98,7 +100,7 @@ function useFolderPicker(testId: string) {
         setBusy(false);
       }
       if (res.ok) {
-        reportScan(res.scan.rootName, res.scan.files.length);
+        reportScan(t, res.scan.rootName, res.scan.files.length);
         settle(true);
         return true;
       }
@@ -109,9 +111,7 @@ function useFolderPicker(testId: string) {
           // the second. Saying which folders are off limits is the only way
           // the user can tell those apart.
           boardStore.addToast(
-            'No folder opened. Note that browsers refuse some folders outright — ' +
-            'your home folder, Desktop, Documents and the system folders. Pick the ' +
-            'folder your boards are in, or one below it.',
+            t('folderLibrary.toast.cancelled', 'No folder opened. Note that browsers refuse some folders outright — your home folder, Desktop, Documents and the system folders. Pick the folder your boards are in, or one below it.'),
             'info',
           );
           settle(false);
@@ -121,7 +121,9 @@ function useFolderPicker(testId: string) {
           break;   // the input below can do it, and settles when it closes
         default:
           boardStore.addToast(
-            `Could not read that folder: ${res.error instanceof Error ? res.error.message : 'unknown error'}`,
+            t('folderLibrary.toast.readFailed', 'Could not read that folder: {error}', {
+              error: res.error instanceof Error ? res.error.message : t('folderLibrary.unknownError', 'unknown error'),
+            }),
             'error',
           );
           settle(false);
@@ -152,6 +154,7 @@ function useFolderPicker(testId: string) {
 /** Standalone "hand over a folder" button — the home page's front door.
  *  Shows the Library once a folder is in, since that is where it landed. */
 export function FolderLibraryOpenButton({ className, children }: { className?: string; children?: React.ReactNode }) {
+  const t = useT();
   const { folderState } = useDatabank();
   const { pick, busy, input } = useFolderPicker('folder-library-input-home');
   if (!databankStore.folderLibrarySupported && folderState.kind === 'none') return null;
@@ -167,9 +170,9 @@ export function FolderLibraryOpenButton({ className, children }: { className?: s
           await pick();
           if (databankStore.folderMode) showSidebarTab('library');
         }}
-        title="Index a folder of boards and schematics, read in this browser"
+        title={t('folderLibrary.openButton.title', 'Index a folder of boards and schematics, read in this browser')}
       >
-        <IconFolderOpen size={18} stroke={1.75} /> {busy ? 'Reading folder…' : (children ?? 'Open a folder')}
+        <IconFolderOpen size={18} stroke={1.75} /> {busy ? t('folderLibrary.readingFolder', 'Reading folder…') : (children ?? t('folderLibrary.openButton.label', 'Open a folder'))}
       </button>
     </>
   );
@@ -177,15 +180,15 @@ export function FolderLibraryOpenButton({ className, children }: { className?: s
 
 /** Shown in place of the file list when no folder has been handed over. */
 export function FolderLibraryEmptyState() {
+  const t = useT();
   const { pick, busy, input } = useFolderPicker('folder-library-input');
   const mode = databankStore.folderPickMode;
   return (
     <div className="library-empty folder-lib-empty">
       {input}
-      <div className="folder-lib-empty-title">No library folder yet</div>
+      <div className="folder-lib-empty-title">{t('folderLibrary.empty.title', 'No library folder yet')}</div>
       <div className="folder-lib-empty-text">
-        Point BoardRipper at a folder of boardview files and schematics. It is read
-        in the browser — nothing is uploaded, and nothing leaves this machine.
+        {t('folderLibrary.empty.text', 'Point BoardRipper at a folder of boardview files and schematics. It is read in the browser — nothing is uploaded, and nothing leaves this machine.')}
       </div>
       <button
         className="library-empty-action"
@@ -193,24 +196,16 @@ export function FolderLibraryEmptyState() {
         onClick={pick}
         disabled={busy}
       >
-        <IconFolderOpen size={14} /> {busy ? 'Reading folder…' : 'Choose a folder'}
+        <IconFolderOpen size={14} /> {busy ? t('folderLibrary.readingFolder', 'Reading folder…') : t('folderLibrary.empty.chooseFolder', 'Choose a folder')}
       </button>
       {mode === 'input' && (
         <div className="folder-lib-empty-note">
-          Your browser will call this an <em>upload</em> and may ask you to
-          confirm it. Nothing is uploaded — that is just the only wording it
-          has for “let this page read these files”, and they are read here in
-          this tab. This browser cannot remember a folder between visits, so
-          it asks once per visit; boards you have already opened come back
-          without it.
+          {t('folderLibrary.empty.inputNote.prefix', 'Your browser will call this an')} <em>{t('folderLibrary.empty.inputNote.upload', 'upload')}</em> {t('folderLibrary.empty.inputNote.suffix', 'and may ask you to confirm it. Nothing is uploaded — that is just the only wording it has for “let this page read these files”, and they are read here in this tab. This browser cannot remember a folder between visits, so it asks once per visit; boards you have already opened come back without it.')}
         </div>
       )}
       {mode === 'handle' && (
         <div className="folder-lib-empty-note">
-          The browser keeps access only until the last tab closes. Pick
-          <em> Allow on every visit</em> when it asks, or install BoardRipper
-          (browser menu ▸ Install) — an installed app keeps the folder for
-          good and is never asked again.
+          {t('folderLibrary.empty.handleNote.prefix', 'The browser keeps access only until the last tab closes. Pick')} <em>{t('folderLibrary.empty.handleNote.allowEveryVisit', 'Allow on every visit')}</em> {t('folderLibrary.empty.handleNote.suffix', 'when it asks, or install BoardRipper (browser menu ▸ Install) — an installed app keeps the folder for good and is never asked again.')}
         </div>
       )}
     </div>
@@ -219,6 +214,7 @@ export function FolderLibraryEmptyState() {
 
 /** The one-line folder control above the stats bar, once a folder is known. */
 export function FolderLibraryChip() {
+  const t = useT();
   const { folderState, files } = useDatabank();
   const { pick, busy, input, pendingRef } = useFolderPicker('folder-library-input-chip');
   const [working, setWorking] = useState(false);
@@ -229,7 +225,7 @@ export function FolderLibraryChip() {
     databankStore.setFolderRepickHandler(() => new Promise<boolean>((resolve) => {
       pendingRef.current = resolve;
       boardStore.addToast(
-        'Choose the library folder again to open this file. Your browser may call it an upload — nothing leaves this machine.',
+        t('folderLibrary.chip.repickToast', 'Choose the library folder again to open this file. Your browser may call it an upload — nothing leaves this machine.'),
         'info',
       );
       void pick();
@@ -255,7 +251,7 @@ export function FolderLibraryChip() {
       <span className="folder-lib-chip-count">{files.length}</span>
       {detached && (
         <span className="folder-lib-chip-state">
-          {folderState.reason === 'permission' ? 'needs permission' : 'index only'}
+          {folderState.reason === 'permission' ? t('folderLibrary.chip.needsPermission', 'needs permission') : t('folderLibrary.chip.indexOnly', 'index only')}
         </span>
       )}
       <div className="folder-lib-chip-actions">
@@ -266,19 +262,15 @@ export function FolderLibraryChip() {
             disabled={working}
             onClick={() => run(async () => {
               const ok = await databankStore.reconnectFolderLibrary();
-              if (ok) reportScan(folderState.rootName, databankStore.files.length);
+              if (ok) reportScan(t, folderState.rootName, databankStore.files.length);
               else boardStore.addToast(
-                'The browser did not restore access to that folder. Choose it again to reconnect.',
+                t('folderLibrary.chip.reconnectFailed', 'The browser did not restore access to that folder. Choose it again to reconnect.'),
                 'error',
               );
             })}
-            title={
-              'Grant access to this folder again. Chromium drops the grant when the last tab ' +
-              'closes — pick "Allow on every visit" in the prompt, or install BoardRipper ' +
-              '(browser menu ▸ Install), and it will not ask again.'
-            }
+            title={t('folderLibrary.chip.reconnectTitle', 'Grant access to this folder again. Chromium drops the grant when the last tab closes — pick "Allow on every visit" in the prompt, or install BoardRipper (browser menu ▸ Install), and it will not ask again.')}
           >
-            <IconPlugConnected size={13} /> Reconnect
+            <IconPlugConnected size={13} /> {t('folderLibrary.chip.reconnect', 'Reconnect')}
           </button>
         )}
         {canRescan && (
@@ -287,7 +279,7 @@ export function FolderLibraryChip() {
             data-testid="rescan-library-folder"
             disabled={working}
             onClick={() => run(() => databankStore.rescanFolderLibrary())}
-            title="Read the folder again — picks up files added or removed since"
+            title={t('folderLibrary.chip.rescanTitle', 'Read the folder again — picks up files added or removed since')}
           >
             <IconRefresh size={13} />
           </button>
@@ -297,16 +289,16 @@ export function FolderLibraryChip() {
           data-testid="change-library-folder"
           disabled={busy || working}
           onClick={pick}
-          title="Choose a different folder"
+          title={t('folderLibrary.chip.changeTitle', 'Choose a different folder')}
         >
-          {detached && folderState.reason === 'repick' ? 'Choose folder' : 'Change'}
+          {detached && folderState.reason === 'repick' ? t('folderLibrary.chip.chooseFolder', 'Choose folder') : t('folderLibrary.chip.change', 'Change')}
         </button>
         <button
           className="library-scan-btn library-scan-icon"
           data-testid="forget-library-folder"
           disabled={working}
           onClick={() => run(() => databankStore.forgetFolderLibrary())}
-          title="Forget this folder and its index"
+          title={t('folderLibrary.chip.forgetTitle', 'Forget this folder and its index')}
         >
           <IconX size={13} />
         </button>

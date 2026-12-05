@@ -5,6 +5,7 @@
 // BoardData (reads) or drives the existing stores (drive-UI). It is started
 // only when the MCP server is enabled (see startMcpBridgeIfEnabled).
 
+import { t } from '../i18n';
 import { boardStore } from './board-store';
 import { pdfStore } from './pdf-store';
 import { worklistStore } from './worklist-store';
@@ -612,7 +613,7 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
       const fileId = Number(p.file_id ?? p.id);
       if (!fileId) throw new Error('open_file: file_id required');
       const res = await openLibraryFileById(fileId, typeof p.page === 'number' ? p.page : undefined);
-      toast(`Agent opened ${res.name}`);
+      toast(t('mcpBridge.toast.openedFile', 'Agent opened {name}', { name: res.name }));
       return { ok: true, ...res };
     }
     case 'switch_tab': {
@@ -625,7 +626,7 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
       }
       if (!target) throw new Error(`tab not found: ${p.id ?? p.name}`);
       boardStore.switchTab(target.id);
-      toast(`Agent switched to board tab ${target.fileName}`);
+      toast(t('mcpBridge.toast.switchedTab', 'Agent switched to board tab {fileName}', { fileName: target.fileName }));
       return { ok: true, id: target.id, name: target.fileName };
     }
     case 'highlight_net': {
@@ -638,12 +639,12 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
         throw new Error(`net highlight was not applied: ${p.net}`);
       }
       const parts = Array.from(new Set(pins.map((x) => x.part).filter(Boolean)));
-      toast(`Agent highlighted net ${p.net}`);
+      toast(t('mcpBridge.toast.highlightedNet', 'Agent highlighted net {net}', { net: p.net }));
       return { ok: true, net: p.net, pins_highlighted: pins.length, parts };
     }
     case 'clear_highlight': {
       boardStore.highlightNet(null);
-      toast('Agent cleared highlight');
+      toast(t('mcpBridge.toast.clearedHighlight', 'Agent cleared highlight'));
       return { ok: true };
     }
     case 'select_part': {
@@ -655,20 +656,22 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
       if (selected?.name !== part.name) {
         throw new Error(`part selection was not applied: ${part.name}`);
       }
-      toast(`Agent selected ${selected.name}`);
+      toast(t('mcpBridge.toast.selectedPart', 'Agent selected {name}', { name: selected.name }));
       return { ok: true, refdes: selected.name, found: true, side: selected.side, centered: true };
     }
     case 'set_side': {
       requireBoard();
       const side = String(p.side).toLowerCase() === 'bottom' ? 'bottom' : 'top';
       if (side === 'bottom') boardStore.selectBottom(); else boardStore.selectTop();
-      toast(`Agent set side: ${side}`);
+      toast(t('mcpBridge.toast.setSide', 'Agent set side: {side}', { side }));
       return { ok: true, side };
     }
     case 'pdf_goto': {
       if (p.term) pdfStore.searchText(String(p.term), 'lookup');
       if (typeof p.page === 'number' && p.page > 0) pdfStore.goToPage(p.page);
-      toast(`Agent navigated PDF${p.page ? ` to page ${p.page}` : ''}`);
+      toast(p.page
+        ? t('mcpBridge.toast.navigatedPdfToPage', 'Agent navigated PDF to page {page}', { page: p.page })
+        : t('mcpBridge.toast.navigatedPdf', 'Agent navigated PDF'));
       return { ok: true, page: p.page ?? null };
     }
     // ── worklist write ops (AI-mode feedback loop; gated on mcp_drive_ui backend-side) ──
@@ -679,13 +682,15 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
         ? worklistStore.aiAddNet(String(p.id), p.mark, p.note)
         : worklistStore.aiAddPart(String(p.id), p.mark, p.note);
       if (!ok) throw new Error('could not write worklist (no board?)');
-      toast(`Agent ${op === 'worklist_add' ? 'added' : 'updated'} ${p.id} in the worklist`);
+      toast(op === 'worklist_add'
+        ? t('mcpBridge.toast.worklistAdded', 'Agent added {id} to the worklist', { id: p.id })
+        : t('mcpBridge.toast.worklistUpdated', 'Agent updated {id} in the worklist', { id: p.id }));
       return { ok: true };
     }
     case 'worklist_set_list_note': {
       requireBoard();
       worklistStore.aiSetListNote(String(p.note ?? ''));
-      toast('Agent updated the worklist note');
+      toast(t('mcpBridge.toast.worklistNoteUpdated', 'Agent updated the worklist note'));
       return { ok: true };
     }
     case 'request_measurement': {
@@ -717,20 +722,20 @@ async function dispatchDrive(op: string, p: any): Promise<any> {
           expected,
         });
         if (!ok) throw new Error('could not add measurement request (no board?)');
-        toast(`Agent requested ${kind} measurement on net ${netTarget}`);
+        toast(t('mcpBridge.toast.requestedMeasurement', 'Agent requested {kind} measurement on net {net}', { kind, net: netTarget }));
         return { ok: true, routed: 'net' };
       } else {
         // Genuine part/pin targets, truly-unknown nets, or non-net kinds → relay
         const relayText = `Measure ${kind} on ${target}${prompt ? ': ' + prompt : ''}`;
         worklistStore.addMessage('agent', relayText);
-        toast(`Agent posted measurement request for ${target} to relay`);
+        toast(t('mcpBridge.toast.postedMeasurementRequest', 'Agent posted measurement request for {target} to relay', { target }));
         return { ok: true, routed: 'relay' };
       }
     }
     case 'post_message': {
       requireBoard();
       worklistStore.addMessage('agent', String(p.text ?? ''));
-      toast('Agent posted a message to the worklist');
+      toast(t('mcpBridge.toast.postedMessage', 'Agent posted a message to the worklist'));
       return { ok: true };
     }
     default:

@@ -552,7 +552,7 @@ function PageScrubber({ currentPage, pageCount, onGoToPage, scrubberRef }: {
 const subscribePdfStore = (cb: () => void) => pdfStore.subscribe(cb);
 
 export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string }>) {
-  useT(); // subscribes: the title text below is built by a store helper that calls t()
+  const t = useT(); // also subscribes: the title text below is built by a store helper that calls t()
   const pdfFileName = props.params.pdfFileName ?? '';
   // This file's load phase (pdfStore.loads), from the open until the first
   // page is on screen.
@@ -1046,7 +1046,7 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
       if (Math.abs(zoomRef.current / committedZoomRef.current - 1) > 1e-3) return;
       const current = pdfStore.getDocCurrentPage(pdfFileName);
       for (const [pageNum, entry] of adjCanvasMapRef.current) {
-        if (entry.tier < neighbourTierFor(pageNum - current)) { setAdjTrigger(t => t + 1); return; }
+        if (entry.tier < neighbourTierFor(pageNum - current)) { setAdjTrigger(n => n + 1); return; }
       }
     }, 150);
   }, [neighbourTierFor, pdfFileName]);
@@ -1755,7 +1755,7 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
       if (adjDebounceRef.current) clearTimeout(adjDebounceRef.current);
       adjDebounceRef.current = setTimeout(() => {
         adjDebounceRef.current = null;
-        setAdjTrigger(t => t + 1);
+        setAdjTrigger(n => n + 1);
       }, qcfgRef.current.adjSettleMs);
 
       // Defer all prefetch work to idle time so the main render doesn't
@@ -1968,15 +1968,15 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
       const visibleKeys = new Set<string>();
       const toRender: { col: number; row: number }[] = [];
 
-      for (const t of tiles) {
-        const key = `${currentPage}:${t.col}:${t.row}:${renderScale}`;
+      for (const tile of tiles) {
+        const key = `${currentPage}:${tile.col}:${tile.row}:${renderScale}`;
         visibleKeys.add(key);
 
         let tileCanvas = tileContainerRef.current.get(key);
-        const cached = getTileCached(pdfFileName, currentPage, t.col, t.row, renderScale);
+        const cached = getTileCached(pdfFileName, currentPage, tile.col, tile.row, renderScale);
 
         // Per-tile CSS size — edge tiles may be smaller than TILE_SIZE
-        const req = tileRenderRequest(t.col, t.row, grid);
+        const req = tileRenderRequest(tile.col, tile.row, grid);
         const tileCssW = req.pixelW / pxPerCss;
         const tileCssH = req.pixelH / pxPerCss;
 
@@ -2005,18 +2005,18 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
           }
           tileCanvas.style.width = `${tileCssW * zCommit}px`;
           tileCanvas.style.height = `${tileCssH * zCommit}px`;
-          tileCanvas.style.left = `${t.col * cssTileW * zCommit}px`;
-          tileCanvas.style.top = `${t.row * cssTileH * zCommit}px`;
+          tileCanvas.style.left = `${tile.col * cssTileW * zCommit}px`;
+          tileCanvas.style.top = `${tile.row * cssTileH * zCommit}px`;
           tileCanvas.style.display = '';
         } else {
           if (tileCanvas) {
             tileCanvas.style.width = `${tileCssW * zCommit}px`;
             tileCanvas.style.height = `${tileCssH * zCommit}px`;
-            tileCanvas.style.left = `${t.col * cssTileW * zCommit}px`;
-            tileCanvas.style.top = `${t.row * cssTileH * zCommit}px`;
+            tileCanvas.style.left = `${tile.col * cssTileW * zCommit}px`;
+            tileCanvas.style.top = `${tile.row * cssTileH * zCommit}px`;
             tileCanvas.style.display = '';
           }
-          toRender.push(t);
+          toRender.push(tile);
         }
       }
 
@@ -2054,10 +2054,10 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
       // render option — the worker drops matching showText ops at parse time.
       const wmOptions = wmFilterOptions(getActiveWatermarkFilter(renderSettingsStore.globalSettings));
 
-      for (const t of toRender) {
+      for (const tile of toRender) {
         if (tileRenderIdRef.current !== tileRenderId) { await drainPending(); return; }
 
-        const req = tileRenderRequest(t.col, t.row, grid);
+        const req = tileRenderRequest(tile.col, tile.row, grid);
         const offscreen = acquireCanvas(req.pixelW, req.pixelH);
         const offCtx = offscreen.getContext('2d', { alpha: false });
         if (!offCtx) { releaseCanvas(offscreen); continue; }
@@ -2111,8 +2111,8 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
         // iteration's page.render() can start immediately while these pixels
         // pump into an ImageBitmap. `srcCanvas` is captured by the closure;
         // we abandon it via width=1/height=1 once the bitmap has the pixels.
-        const tileCol = t.col;
-        const tileRow = t.row;
+        const tileCol = tile.col;
+        const tileRow = tile.row;
         const tilePixelW = req.pixelW;
         const tilePixelH = req.pixelH;
         const tileKey = `${currentPage}:${tileCol}:${tileRow}:${renderScale}`;
@@ -3919,7 +3919,7 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
           <div className="pdf-load-state">
             <span className="pdf-load-spinner" aria-hidden="true" />
             <span className="pdf-load-title" translate="no">{pdfFileName}</span>
-            <span className="pdf-load-detail">{`${PDF_LOAD_PHASE_TEXT[load?.phase ?? 'reading']}…`}</span>
+            <span className="pdf-load-detail">{`${t(PDF_LOAD_PHASE_TEXT[load?.phase ?? 'reading'])}…`}</span>
           </div>
         ) : <span>No PDF loaded.</span>}
       </div>
@@ -4246,7 +4246,7 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
       {load?.phase === 'rendering' && (
         <div className="pdf-load-overlay" data-testid="pdf-load-overlay" role="status">
           <span className="pdf-load-spinner" aria-hidden="true" />
-          <span>{`${PDF_LOAD_PHASE_TEXT.rendering}…`}</span>
+          <span>{`${t(PDF_LOAD_PHASE_TEXT.rendering)}…`}</span>
         </div>
       )}
 
@@ -4260,9 +4260,9 @@ export function PdfViewerPanel(props: IDockviewPanelProps<{ pdfFileName?: string
               <feFuncB type="table" tableValues={nightFx.svg.table} />
             </feComponentTransfer>
             <feComponentTransfer>
-              {nightFx.svg.map.map((t, i) => {
+              {nightFx.svg.map.map((coef, i) => {
                 const F = (['feFuncR', 'feFuncG', 'feFuncB'] as const)[i];
-                return <F key={F} type="linear" slope={t.slope} intercept={t.intercept} />;
+                return <F key={F} type="linear" slope={coef.slope} intercept={coef.intercept} />;
               })}
             </feComponentTransfer>
           </filter>

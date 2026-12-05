@@ -157,7 +157,7 @@ export function BoardLegend({ tabId, sidebarOpen, rootRef }: {
       </div>
     );
   } else if (mode === 'keys') {
-    const pan = ['panBoardUp', 'panBoardLeft', 'panBoardDown', 'panBoardRight'].map(id => formatShortcut(id)).join(' ');
+    const pan = ['panBoardUp', 'panBoardLeft', 'panBoardDown', 'panBoardRight'].map(id => formatShortcut(id, t)).join(' ');
     body = (
       <div className="lg-group">
         {LEGEND_KEY_IDS.map(id => {
@@ -167,7 +167,7 @@ export function BoardLegend({ tabId, sidebarOpen, rootRef }: {
           return (
             <div key={id} className="lg-row lg-key" data-testid={`legend-key-${id}`}>
               <span className="lg-name">{isPan ? /* i18n: moving the view around, as in 'pan and zoom' */ t('legend.keys.pan', 'Pan') : t(s.label)}</span>
-              <kbd>{isPan ? pan : formatShortcut(id)}</kbd>
+              <kbd>{isPan ? pan : formatShortcut(id, t)}</kbd>
             </div>
           );
         })}
@@ -242,8 +242,8 @@ export function BoardLegend({ tabId, sidebarOpen, rootRef }: {
         <div className="lg-modes" role="tablist" aria-label="Legend">
           {LEGEND_MODES.map(m => (
             <button key={m.id} type="button" role="tab" aria-selected={mode === m.id}
-              className={mode === m.id ? 'on' : ''} data-testid={`legend-mode-${m.id}`} title={m.title}
-              onClick={() => boardLegendStore.setMode(m.id)}>{m.label}</button>
+              className={mode === m.id ? 'on' : ''} data-testid={`legend-mode-${m.id}`} title={t(m.title)}
+              onClick={() => boardLegendStore.setMode(m.id)}>{t(m.label)}</button>
           ))}
         </div>
         <button type="button" className="lg-close" aria-label="Close legend" title="Close" onClick={() => boardLegendStore.close()}>

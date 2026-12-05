@@ -12,6 +12,8 @@
  * path) so what the recognizer reports matches what the viewers actually do.
  */
 
+import { t, msg, type MessageRef } from '../i18n';
+
 // ── Thresholds (kept in lock-step with scroll-mode.ts) ──────────────────────
 const QUIET_GAP_MS = 250;
 const HIGH_CADENCE_MS = 35;
@@ -87,13 +89,15 @@ function modifierOf(e: { shiftKey: boolean; metaKey: boolean }): GestureModifier
   return 'none';
 }
 
+/** Modifier-key prefix shown before a device name, e.g. "Shift + mouse wheel". */
+const MODIFIER_PREFIX: Record<Exclude<GestureModifier, 'none'>, MessageRef> = {
+  shift: msg('inputRecognizer.modifierPrefix.shift', 'Shift + '),
+  meta: msg('inputRecognizer.modifierPrefix.meta', 'Cmd/Ctrl + '),
+  ctrl: msg('inputRecognizer.modifierPrefix.ctrl', 'Ctrl + '),
+};
+
 function modifierLabel(m: GestureModifier): string {
-  switch (m) {
-    case 'shift': return 'Shift + ';
-    case 'meta': return 'Cmd/Ctrl + ';
-    case 'ctrl': return 'Ctrl + ';
-    case 'none': return '';
-  }
+  return m === 'none' ? '' : t(MODIFIER_PREFIX[m]);
 }
 
 /**
@@ -157,7 +161,7 @@ export class WheelGestureClassifier {
         verdict: {
           device: 'trackpad-pinch',
           modifier: 'ctrl',
-          label: 'Trackpad pinch',
+          label: t('inputRecognizer.label.trackpadPinch', 'Trackpad pinch'),
           reasons,
           confident: true,
         },
@@ -196,7 +200,7 @@ export class WheelGestureClassifier {
 
     const device: GestureDevice = this.burstIsWheel ? 'mouse-wheel' : 'trackpad-swipe';
     const modifier = modifierOf(e);
-    const deviceLabel = device === 'mouse-wheel' ? 'mouse wheel' : 'trackpad swipe';
+    const deviceLabel = t(device === 'mouse-wheel' ? DEVICE_LABEL.mouseWheel : DEVICE_LABEL.trackpadSwipe);
 
     return {
       sample,
@@ -211,8 +215,21 @@ export class WheelGestureClassifier {
   }
 }
 
+/** Device name shown after the modifier prefix, e.g. "…mouse wheel" / "…trackpad swipe". */
+const DEVICE_LABEL = {
+  mouseWheel: msg('inputRecognizer.device.mouseWheel', 'mouse wheel'),
+  trackpadSwipe: msg('inputRecognizer.device.trackpadSwipe', 'trackpad swipe'),
+};
+
 /** Distance (px) a pointer must travel before we call it a drag. */
 export const DRAG_MIN_DISTANCE = 6;
+
+/** Mouse-button name shown in a drag gesture's label, e.g. "Left-drag". */
+const BUTTON_NAME = {
+  left: msg('inputRecognizer.button.left', 'Left'),
+  middle: msg('inputRecognizer.button.middle', 'Middle'),
+  right: msg('inputRecognizer.button.right', 'Right'),
+};
 
 export function classifyPointerDrag(s: PointerSample): GestureVerdict {
   const reasons: string[] = [
@@ -221,7 +238,7 @@ export function classifyPointerDrag(s: PointerSample): GestureVerdict {
   const confident = s.distance >= DRAG_MIN_DISTANCE;
   if (!confident) reasons.push(`distance < ${DRAG_MIN_DISTANCE}px → looks like a click, not a drag.`);
   const modifier = modifierOf(s);
-  const buttonName = s.button === 0 ? 'Left' : s.button === 1 ? 'Middle' : s.button === 2 ? 'Right' : `Btn${s.button}`;
+  const buttonName = s.button === 0 ? t(BUTTON_NAME.left) : s.button === 1 ? t(BUTTON_NAME.middle) : s.button === 2 ? t(BUTTON_NAME.right) : `Btn${s.button}`;
   return {
     device: 'drag',
     modifier,
@@ -362,18 +379,18 @@ export function recommendInertia(input: { surface: Surface; hasInertia: boolean 
   if (!input.hasInertia) {
     return {
       applicable: false,
-      summary: 'No OS momentum detected — the app’s own glide is a preference (off by default).',
+      summary: t('inputRecognizer.inertia.noneDetected', 'No OS momentum detected — the app’s own glide is a preference (off by default).'),
     };
   }
   return input.surface === 'board'
     ? {
         applicable: true,
-        summary: 'Your device already scrolls with momentum — leaving the board’s own glide OFF so they don’t double up.',
+        summary: t('inputRecognizer.inertia.boardOff', 'Your device already scrolls with momentum — leaving the board’s own glide OFF so they don’t double up.'),
         board: { disableInertia: true },
       }
     : {
         applicable: true,
-        summary: 'Your device already scrolls with momentum — leaving the PDF’s own inertia OFF so they don’t double up.',
+        summary: t('inputRecognizer.inertia.pdfOff', 'Your device already scrolls with momentum — leaving the PDF’s own inertia OFF so they don’t double up.'),
         pdfInertia: false,
       };
 }
@@ -442,36 +459,42 @@ export function recommendSetting(input: {
   return recommendPdf(action, device, modifier, currentPdf);
 }
 
+/** Short verb shown in a recommendation summary, e.g. "Shift+scroll will ZOOM the board." */
+const ACTION_VERB: Record<Action, MessageRef> = {
+  pan: msg('inputRecognizer.verb.pan', 'PAN'),
+  zoom: msg('inputRecognizer.verb.zoom', 'ZOOM'),
+};
+
 function recommendBoard(action: Action, device: GestureDevice, modifier: GestureModifier): Recommendation {
   // Pinch always zooms; it can't be bound to pan.
   if (device === 'trackpad-pinch') {
     return action === 'zoom'
-      ? { ok: true, summary: 'Pinch already zooms. Bare scroll set to PAN (trackpad layout).', board: { twoFingerPan: true } }
-      : { ok: false, summary: 'Pinch is a zoom gesture — it can’t be assigned to pan.' };
+      ? { ok: true, summary: t('inputRecognizer.board.pinchZoom', 'Pinch already zooms. Bare scroll set to PAN (trackpad layout).'), board: { twoFingerPan: true } }
+      : { ok: false, summary: t('inputRecognizer.pinchCannotPan', 'Pinch is a zoom gesture — it can’t be assigned to pan.') };
   }
 
   if (device === 'drag') {
     return action === 'pan'
-      ? { ok: true, summary: 'Bare drag will PAN the board (Shift+drag zooms).', board: { dragToZoom: false } }
-      : { ok: true, summary: 'Bare drag will ZOOM the board (Shift+drag pans).', board: { dragToZoom: true } };
+      ? { ok: true, summary: t('inputRecognizer.board.dragPan', 'Bare drag will PAN the board (Shift+drag zooms).'), board: { dragToZoom: false } }
+      : { ok: true, summary: t('inputRecognizer.board.dragZoom', 'Bare drag will ZOOM the board (Shift+drag pans).'), board: { dragToZoom: true } };
   }
 
   // Wheel / swipe → the matching slot. Slots are independent: demonstrating
   // one modifier changes only that modifier.
-  const verb = action.toUpperCase();
+  const verb = t(ACTION_VERB[action]);
   switch (modifier) {
     case 'meta':
-      return { ok: true, summary: `Cmd+scroll will ${verb} the board.`, board: { wheelMetaAction: action } };
+      return { ok: true, summary: t('inputRecognizer.board.metaAction', 'Cmd+scroll will {verb} the board.', { verb }), board: { wheelMetaAction: action } };
     case 'shift':
-      return { ok: true, summary: `Shift+scroll will ${verb} the board.`, board: { wheelShiftAction: action } };
+      return { ok: true, summary: t('inputRecognizer.board.shiftAction', 'Shift+scroll will {verb} the board.', { verb }), board: { wheelShiftAction: action } };
     case 'ctrl':
-      return { ok: false, summary: 'Ctrl+scroll is the pinch/fast-zoom path — it can’t be reassigned.' };
+      return { ok: false, summary: t('inputRecognizer.board.ctrlCannotReassign', 'Ctrl+scroll is the pinch/fast-zoom path — it can’t be reassigned.') };
     case 'none': {
       const board: BoardSettingPatch = { twoFingerPan: action === 'pan' };
       // Bare scroll pans on a mouse wheel: leave the safety net off so the
       // wheel genuinely pans rather than being re-routed to zoom.
       if (action === 'pan' && device === 'mouse-wheel') board.wheelDetection = false;
-      return { ok: true, summary: `Bare scroll will ${verb} the board.`, board };
+      return { ok: true, summary: t('inputRecognizer.board.bareAction', 'Bare scroll will {verb} the board.', { verb }), board };
     }
   }
 }
@@ -481,26 +504,33 @@ function recommendPdf(action: Action, device: GestureDevice, modifier: GestureMo
 
   if (device === 'trackpad-pinch') {
     return action === 'zoom'
-      ? { ok: true, summary: 'Pinch already zooms the PDF (built-in) — no change needed.' }
-      : { ok: false, summary: 'Pinch is a zoom gesture — it can’t be assigned to pan.' };
+      ? { ok: true, summary: t('inputRecognizer.pdf.pinchZoomNoChange', 'Pinch already zooms the PDF (built-in) — no change needed.') }
+      : { ok: false, summary: t('inputRecognizer.pinchCannotPan', 'Pinch is a zoom gesture — it can’t be assigned to pan.') };
   }
 
   if (device === 'drag') {
     return action === 'pan'
-      ? { ok: true, summary: 'The PDF already pans by dragging (built-in) — no change needed.' }
-      : { ok: false, summary: 'The PDF can’t zoom by dragging — use scroll or pinch for zoom.' };
+      ? { ok: true, summary: t('inputRecognizer.pdf.dragPanNoChange', 'The PDF already pans by dragging (built-in) — no change needed.') }
+      : { ok: false, summary: t('inputRecognizer.pdf.dragCannotZoom', 'The PDF can’t zoom by dragging — use scroll or pinch for zoom.') };
   }
 
   // Wheel / swipe → assign the matching modifier slot.
   const slot = modifierToPdfSlot(modifier);
   if (!slot) {
-    return { ok: false, summary: 'Unsupported modifier for PDF scroll binding.' };
+    return { ok: false, summary: t('inputRecognizer.pdf.unsupportedModifier', 'Unsupported modifier for PDF scroll binding.') };
   }
   const next = assignPdfSlot(currentPdf, slot, pdfAction);
-  const slotLabel = slot === 'bare' ? 'Bare scroll' : slot === 'shift' ? 'Shift+scroll' : 'Cmd/Ctrl+scroll';
+  const slotLabel = t(SCROLL_SLOT_LABEL[slot]);
   return {
     ok: true,
-    summary: `${slotLabel} will ${action.toUpperCase()} the PDF.`,
+    summary: t('inputRecognizer.pdf.slotAction', '{slot} will {verb} the PDF.', { slot: slotLabel, verb: t(ACTION_VERB[action]) }),
     pdf: next,
   };
 }
+
+/** Scroll-slot name shown in a PDF recommendation summary. */
+const SCROLL_SLOT_LABEL: Record<keyof PdfBindings, MessageRef> = {
+  bare: msg('inputRecognizer.slot.bare', 'Bare scroll'),
+  shift: msg('inputRecognizer.slot.shift', 'Shift+scroll'),
+  meta: msg('inputRecognizer.slot.meta', 'Cmd/Ctrl+scroll'),
+};

@@ -31,6 +31,7 @@
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
+import { useT } from '../i18n/react';
 import { bomReasonLabel, type BoardData, type BomAlternateCluster } from '../parsers';
 import type { SelectionState } from '../store/board-store';
 import { boardStore, bomClusterSig } from '../store/board-store';
@@ -71,6 +72,7 @@ export function ComponentInfoBody({
   showBomAlternates,
   bomClusterSelections,
 }: ComponentInfoBodyProps) {
+  const t = useT();
   const obd = useObdNetLookup(boardNumber);
   const settings = useRenderSettings();
   /** Which net the user has collapsed, rather than a bare boolean. Landing on
@@ -139,7 +141,7 @@ export function ComponentInfoBody({
   if (!selectedPart) {
     return (
       <div className="panel-content component-info" data-testid="component-info">
-        <div className="panel-empty">Click a component to inspect</div>
+        <div className="panel-empty">{t('componentInfo.empty.clickToInspect', 'Click a component to inspect')}</div>
         {obdNotes}
       </div>
     );
@@ -192,7 +194,7 @@ export function ComponentInfoBody({
       className="pin-th-sort"
       data-testid={`pin-sort-${col}`}
       aria-sort={pinSort?.col === col ? (pinSort.dir === 1 ? 'ascending' : 'descending') : 'none'}
-      title={`${title} — click to sort, again to reverse, a third time for file order`}
+      title={t('componentInfo.pinTable.sortTitle', '{title} — click to sort, again to reverse, a third time for file order', { title })}
       onClick={() => cycleSort(col)}
     >
       {label}{pinSort?.col === col && <span className="pin-th-arrow" aria-hidden>{pinSort.dir === 1 ? '▲' : '▼'}</span>}
@@ -212,12 +214,12 @@ export function ComponentInfoBody({
         <div className="info-meta">
           <span className={`badge badge-${selectedPart.side}`}>{selectedPart.side}</span>
           <span className="badge">{selectedPart.type}</span>
-          <span className="badge">{selectedPart.pins.length} pins</span>
+          <span className="badge">{t('componentInfo.header.pinsBadge', '{n, plural, one {# pin} other {# pins}}', { n: selectedPart.pins.length })}</span>
           {obd.hasData && (
             <span
               className="badge"
               data-testid="obd-badge"
-              title={`OpenBoardData loaded: ${obd.variantCount} variant(s)`}
+              title={t('componentInfo.obd.badgeTitle', 'OpenBoardData loaded: {n, plural, one {# variant} other {# variants}}', { n: obd.variantCount })}
               style={{ background: '#3a5', color: '#fff' }}
             >
               OBD ×{obd.variantCount}
@@ -244,7 +246,7 @@ export function ComponentInfoBody({
               open={moreOpen}
               onToggle={e => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}
             >
-              <summary>{metaRows.length > 0 ? 'More from the file' : 'From the file'}</summary>
+              <summary>{metaRows.length > 0 ? t('componentInfo.partMeta.moreFromFile', 'More from the file') : t('componentInfo.partMeta.fromFile', 'From the file')}</summary>
               <table className="part-meta-table">
                 <tbody>
                   {moreRows.map(([k, v]) => (
@@ -272,7 +274,7 @@ export function ComponentInfoBody({
             type="text"
             className="pin-filter-input"
             data-testid="pin-filter"
-            placeholder="Filter pins: number, name or net"
+            placeholder={t('componentInfo.pinFilter.placeholder', 'Filter pins: number, name or net')}
             value={pinQuery}
             onChange={(e) => setPinFilter({ part: selection.partIndex, q: e.target.value })}
             onKeyDown={(e) => { if (e.key === 'Escape' && pinQuery) { e.stopPropagation(); setPinFilter({ part: null, q: '' }); } }}
@@ -280,7 +282,7 @@ export function ComponentInfoBody({
           />
           {pinQuery && (
             <span className="pin-filter-count" data-testid="pin-filter-count">
-              {`${pinOrder.length} of ${selectedPart.pins.length}`}
+              {t('componentInfo.pinFilter.count', '{shown} of {total}', { shown: pinOrder.length, total: selectedPart.pins.length })}
             </span>
           )}
         </div>
@@ -290,11 +292,11 @@ export function ComponentInfoBody({
         <table className="pin-table">
           <thead>
             <tr>
-              {sortHeader('num', '#', 'Pin number')}
-              {sortHeader('name', 'Name', 'Pin name')}
-              {sortHeader('net', 'Net', 'Net')}
-              {board.diodeReference && <th title="diode-mode reference reading baked into the board file (volts)">Diode</th>}
-              {obd.hasData && <th title="diode / V / Ω from OpenBoardData">OBD</th>}
+              {sortHeader('num', '#', t('componentInfo.pinTable.title.num', 'Pin number'))}
+              {sortHeader('name', t('componentInfo.pinTable.label.name', 'Name'), t('componentInfo.pinTable.title.name', 'Pin name'))}
+              {sortHeader('net', t('componentInfo.pinTable.label.net', 'Net'), t('componentInfo.pinTable.title.net', 'Net'))}
+              {board.diodeReference && <th title={t('componentInfo.pinTable.diodeColTitle', 'diode-mode reference reading baked into the board file (volts)')}>{t('componentInfo.pinTable.diodeColLabel', 'Diode')}</th>}
+              {obd.hasData && <th title={t('componentInfo.pinTable.obdColTitle', 'diode / V / Ω from OpenBoardData')}>OBD</th>}
             </tr>
           </thead>
           <tbody>
@@ -358,7 +360,7 @@ export function ComponentInfoBody({
                             setCollapsedNet(netOpen ? branchNet : null);
                           }
                         }}
-                        title={netOpen ? 'Collapse the net' : 'Expand the net'}
+                        title={netOpen ? t('componentInfo.netCaret.collapseTitle', 'Collapse the net') : t('componentInfo.netCaret.expandTitle', 'Expand the net')}
                       >
                         {netOpen ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
                       </span>
@@ -370,7 +372,7 @@ export function ComponentInfoBody({
                     <span translate="no">{pin.net}</span>
                     {isSelected && branchNet && netStats && (
                       <span className="pin-net-counts" data-testid="net-counts">
-                        {` · ${netStats.pins} pin${netStats.pins === 1 ? '' : 's'} · ${netStats.comps} comp${netStats.comps === 1 ? '' : 's'}`}
+                        {t('componentInfo.netCaret.counts', ' · {pins, plural, one {# pin} other {# pins}} · {comps, plural, one {# comp} other {# comps}}', { pins: netStats.pins, comps: netStats.comps })}
                       </span>
                     )}
                   </td>
@@ -440,6 +442,7 @@ function BomClusterSection({
   showAll: boolean;
   selections: ReadonlyMap<string, string>;
 }) {
+  const t = useT();
   const sig = bomClusterSig(cluster.memberRefdes);
   const chosenRefdes = selections.get(sig) ?? cluster.defaultPrimaryRefdes;
   const reasonLabel = bomReasonLabel(cluster.reason);
@@ -458,14 +461,14 @@ function BomClusterSection({
           borderRadius: 4,
         }}
       >
-        <strong style={{ fontSize: 12 }}>BOM alternates ({cluster.memberRefdes.length})</strong>
-        <span style={{ fontSize: 11, color: '#888' }} title={`Auto-pick reason: ${reasonLabel}`}>
-          auto: {reasonLabel}
+        <strong style={{ fontSize: 12 }}>{t('componentInfo.bom.title', 'BOM alternates ({n})', { n: cluster.memberRefdes.length })}</strong>
+        <span style={{ fontSize: 11, color: '#888' }} title={t('componentInfo.bom.autoPickReasonTitle', 'Auto-pick reason: {reason}', { reason: reasonLabel })}>
+          {t('componentInfo.bom.autoLabel', 'auto: {reason}', { reason: reasonLabel })}
         </span>
       </div>
       <div style={{ fontSize: 11, color: '#888', padding: '2px 6px' }}>
-        Only one is fitted per BOM.{' '}
-        {showAll ? 'All shown (X-ray).' : 'Click a row to switch which member is rendered.'}
+        {t('componentInfo.bom.onlyOneFitted', 'Only one is fitted per BOM.')}{' '}
+        {showAll ? t('componentInfo.bom.allShown', 'All shown (X-ray).') : t('componentInfo.bom.clickToSwitch', 'Click a row to switch which member is rendered.')}
       </div>
       <table
         className="bom-cluster-table"
@@ -477,7 +480,7 @@ function BomClusterSection({
             const isChosen = refdes === chosenRefdes;
             const isSelected = refdes === selectedRefdes;
             const memberIdx = cluster.memberIndices[i];
-            const statusLabel = memberStatusLabel(isChosen, isSelected);
+            const statusLabel = memberStatusLabel(t, isChosen, isSelected);
             let rowBackground: string | undefined;
             if (isSelected) rowBackground = 'rgba(120,80,200,0.22)';
             else if (isChosen) rowBackground = 'rgba(120,80,200,0.10)';
@@ -497,7 +500,7 @@ function BomClusterSection({
                     boardStore.selectBomClusterPrimary(sig, refdes);
                   }
                 }}
-                title={showAll ? `Select ${refdes}` : `Render ${refdes} as the primary`}
+                title={showAll ? t('componentInfo.bom.selectRowTitle', 'Select {refdes}', { refdes }) : t('componentInfo.bom.renderAsPrimaryTitle', 'Render {refdes} as the primary', { refdes })}
               >
                 <td style={{ padding: '2px 6px', width: 18 }}>
                   {isChosen ? '●' : <span style={{ color: '#666' }}>○</span>}
@@ -515,9 +518,9 @@ function BomClusterSection({
 
 /** Suffix shown next to a BOM-cluster member: marks the rendered primary, the
  *  currently-selected member, or both. */
-function memberStatusLabel(isChosen: boolean, isSelected: boolean): string {
-  if (isChosen && isSelected) return '(primary, selected)';
-  if (isChosen) return '(primary)';
-  if (isSelected) return '(selected)';
+function memberStatusLabel(t: ReturnType<typeof useT>, isChosen: boolean, isSelected: boolean): string {
+  if (isChosen && isSelected) return t('componentInfo.bom.status.primarySelected', '(primary, selected)');
+  if (isChosen) return t('componentInfo.bom.status.primary', '(primary)');
+  if (isSelected) return t('componentInfo.bom.status.selected', '(selected)');
   return '';
 }

@@ -21,6 +21,7 @@ import {
   type Action,
   type PointerSample,
 } from '../store/input-recognizer';
+import { useT } from '../i18n/react';
 
 const LS_SCOPES_KEY = 'boardripper-log-scopes';
 const LS_PERSIST_KEY = 'boardripper-log-persist';
@@ -115,6 +116,7 @@ function describeSample(s: InputSample): string {
  *  events, classifies the gesture, and applies the matching pan/zoom setting on
  *  confirm. Foundation for the polished first-start setup popup. */
 function GestureRecognizer() {
+  const t = useT();
   const [open, setOpen] = useState(true);
   const [surface, setSurface] = useState<Surface>('board');
   const [action, setAction] = useState<Action>('pan');
@@ -232,31 +234,31 @@ function GestureRecognizer() {
     <div className="gesture-rec">
       <div className="gesture-rec-head" onClick={() => setOpen(o => !o)}>
         <span className="gesture-rec-caret">{open ? '▾' : '▸'}</span>
-        <span className="gesture-rec-title">Input Gesture Recognizer</span>
-        <span className="gesture-rec-sub">verbose calibration prototype</span>
+        <span className="gesture-rec-title">{t('debug.gesture.title', 'Input Gesture Recognizer')}</span>
+        <span className="gesture-rec-sub">{t('debug.gesture.subtitle', 'verbose calibration prototype')}</span>
       </div>
 
       {open && (
         <div className="gesture-rec-body">
           <div className="gesture-rec-controls">
             <div className="gesture-rec-seg">
-              <span className="gesture-rec-seg-label">Surface</span>
+              <span className="gesture-rec-seg-label">{t('debug.gesture.surfaceLabel', 'Surface')}</span>
               {(['board', 'pdf'] as Surface[]).map(s => (
                 <button
                   key={s}
                   className={`gesture-rec-segbtn${surface === s ? ' is-active' : ''}`}
                   onClick={() => setSurface(s)}
-                >{s === 'board' ? 'Board' : 'PDF'}</button>
+                >{s === 'board' ? t('debug.gesture.surfaceBoard', 'Board') : t('debug.gesture.surfacePdf', 'PDF')}</button>
               ))}
             </div>
             <div className="gesture-rec-seg">
-              <span className="gesture-rec-seg-label">Action</span>
+              <span className="gesture-rec-seg-label">{t('debug.gesture.actionLabel', 'Action')}</span>
               {(['pan', 'zoom'] as Action[]).map(a => (
                 <button
                   key={a}
                   className={`gesture-rec-segbtn${action === a ? ' is-active' : ''}`}
                   onClick={() => setAction(a)}
-                >{a === 'pan' ? 'Pan' : 'Zoom'}</button>
+                >{a === 'pan' ? t('debug.gesture.actionPan', 'Pan') : t('debug.gesture.actionZoom', 'Zoom')}</button>
               ))}
             </div>
           </div>
@@ -267,15 +269,15 @@ function GestureRecognizer() {
             onPointerDown={onPointerDown}
           >
             <div className="gesture-rec-capture-prompt">
-              Demonstrate how you want to <b>{action.toUpperCase()}</b> the <b>{surface === 'board' ? 'BOARD' : 'PDF'}</b>
-              <br />scroll · swipe · pinch · drag here
+              {t('debug.gesture.promptPrefix', 'Demonstrate how you want to')} <b>{action === 'pan' ? t('debug.gesture.actionPanUpper', 'PAN') : t('debug.gesture.actionZoomUpper', 'ZOOM')}</b> {t('debug.gesture.promptMiddle', 'the')} <b>{surface === 'board' ? t('debug.gesture.surfaceBoardUpper', 'BOARD') : t('debug.gesture.surfacePdfUpper', 'PDF')}</b>
+              <br />{t('debug.gesture.promptHint', 'scroll · swipe · pinch · drag here')}
             </div>
             {latest && (
               <div className={`gesture-rec-verdict${latest.verdict.confident ? '' : ' is-weak'}`}>
                 <span className="gesture-rec-verdict-label">{latest.verdict.label}</span>
                 <span className="gesture-rec-verdict-meta">
                   device={latest.verdict.device} · modifier={latest.verdict.modifier}
-                  {latest.verdict.confident ? '' : ' · low confidence'}
+                  {latest.verdict.confident ? '' : ` · ${t('debug.gesture.lowConfidence', 'low confidence')}`}
                 </span>
               </div>
             )}
@@ -289,7 +291,7 @@ function GestureRecognizer() {
                 disabled={!recommendation.ok || appliedSummary === recommendation.summary}
                 onClick={apply}
               >
-                {appliedSummary === recommendation.summary ? 'Applied ✓' : 'Confirm & Apply'}
+                {appliedSummary === recommendation.summary ? t('debug.gesture.applied', 'Applied ✓') : t('debug.gesture.confirmApply', 'Confirm & Apply')}
               </button>
             </div>
           )}
@@ -303,9 +305,9 @@ function GestureRecognizer() {
           {inertia && (
             <div className={`gesture-rec-inertia${inertia.hasInertia ? ' is-on' : ''}`}>
               <div className="gesture-rec-inertia-head">
-                <span className="gesture-rec-inertia-title">Inertia</span>
+                <span className="gesture-rec-inertia-title">{t('debug.gesture.inertiaTitle', 'Inertia')}</span>
                 <span className="gesture-rec-inertia-verdict">
-                  {inertia.hasInertia ? 'MOMENTUM DETECTED · trackpad' : 'no momentum (discrete / mouse-like)'}
+                  {inertia.hasInertia ? t('debug.gesture.momentumDetected', 'MOMENTUM DETECTED · trackpad') : t('debug.gesture.noMomentum', 'no momentum (discrete / mouse-like)')}
                 </span>
               </div>
               <div className="gesture-rec-inertia-stats">
@@ -322,7 +324,7 @@ function GestureRecognizer() {
                     disabled={inertiaApplied === inertiaReco.summary}
                     onClick={applyInertia}
                   >
-                    {inertiaApplied === inertiaReco.summary ? 'Applied ✓' : 'Confirm & Apply'}
+                    {inertiaApplied === inertiaReco.summary ? t('debug.gesture.applied', 'Applied ✓') : t('debug.gesture.confirmApply', 'Confirm & Apply')}
                   </button>
                 </div>
               )}
@@ -331,7 +333,7 @@ function GestureRecognizer() {
 
           <div className="gesture-rec-log">
             {rows.length === 0
-              ? <div className="gesture-rec-log-empty">No events captured yet.</div>
+              ? <div className="gesture-rec-log-empty">{t('debug.gesture.noEvents', 'No events captured yet.')}</div>
               : rows.map(r => (
                   <div key={r.id} className="gesture-rec-log-row">
                     <span className="gesture-rec-log-verdict">{r.verdict.label}</span>
@@ -346,6 +348,7 @@ function GestureRecognizer() {
 }
 
 export function DebugPanel() {
+  const t = useT();
   const entries = useSyncExternalStore(
     cb => logStore.subscribe(cb),
     () => logStore.getSnapshot(),
@@ -415,40 +418,40 @@ export function DebugPanel() {
       <div className="debug-panel-toolbar">
         <span className="debug-panel-count">
           {filtered.length === entries.length
-            ? `${entries.length} entries`
-            : `${filtered.length} of ${entries.length} entries`}
+            ? t('debug.toolbar.countAll', '{n, plural, one {# entry} other {# entries}}', { n: entries.length })
+            : t('debug.toolbar.countFiltered', '{shown} of {total, plural, one {# entry} other {# entries}}', { shown: filtered.length, total: entries.length })}
         </span>
         <button
           onClick={() => boardCache.clear().then(() => log.cache.log('Board cache cleared'))}
           className="debug-panel-btn debug-panel-btn-warn"
-          title="Clear IndexedDB board cache — forces re-parse on next open"
+          title={t('debug.toolbar.clearCacheTitle', 'Clear IndexedDB board cache — forces re-parse on next open')}
         >
-          Clear Cache
+          {t('debug.toolbar.clearCache', 'Clear Cache')}
         </button>
         <button
           onClick={() => exportTvwLayerPngs()}
           className="debug-panel-btn debug-panel-btn-muted"
-          title="TVW only: render every parsed layer as a separate PNG and download as ZIP"
+          title={t('debug.toolbar.exportLayerPngsTitle', 'TVW only: render every parsed layer as a separate PNG and download as ZIP')}
         >
-          Export Layer PNGs
+          {t('debug.toolbar.exportLayerPngs', 'Export Layer PNGs')}
         </button>
         <button
           onClick={() => logStore.clear()}
           className="debug-panel-btn debug-panel-btn-muted"
         >
-          Clear Log
+          {t('debug.toolbar.clearLog', 'Clear Log')}
         </button>
       </div>
 
       <GestureRecognizer />
 
       <div className="debug-filter-bar">
-        <label className="debug-filter-toggle" title="Global logging kill switch">
+        <label className="debug-filter-toggle" title={t('debug.filter.loggingTitle', 'Global logging kill switch')}>
           <span
             className={`debug-filter-dot ${loggingEnabled ? 'debug-filter-dot-on' : 'debug-filter-dot-off'}`}
             onClick={toggleLogging}
           />
-          <span className="debug-filter-label" onClick={toggleLogging}>Logging</span>
+          <span className="debug-filter-label" onClick={toggleLogging}>{t('debug.filter.loggingLabel', 'Logging')}</span>
         </label>
 
         <div className={`debug-filter-scopes ${!loggingEnabled ? 'debug-filter-disabled' : ''}`}>
@@ -465,13 +468,13 @@ export function DebugPanel() {
           ))}
         </div>
 
-        <label className="debug-filter-persist" title="Remember enabled scopes across sessions">
+        <label className="debug-filter-persist" title={t('debug.filter.persistTitle', 'Remember enabled scopes across sessions')}>
           <input
             type="checkbox"
             checked={persist}
             onChange={() => setPersist(p => !p)}
           />
-          <span>persist filters</span>
+          <span>{t('debug.filter.persistLabel', 'persist filters')}</span>
         </label>
       </div>
 
@@ -481,10 +484,10 @@ export function DebugPanel() {
         className="debug-panel-log"
       >
         {!loggingEnabled && (
-          <div className="debug-panel-empty">Logging disabled — toggle the switch above to capture entries.</div>
+          <div className="debug-panel-empty">{t('debug.log.disabled', 'Logging disabled — toggle the switch above to capture entries.')}</div>
         )}
         {loggingEnabled && filtered.length === 0 && (
-          <div className="debug-panel-empty">No matching entries. Enable scopes above or open a board file.</div>
+          <div className="debug-panel-empty">{t('debug.log.empty', 'No matching entries. Enable scopes above or open a board file.')}</div>
         )}
         {filtered.map(e => (
           <div

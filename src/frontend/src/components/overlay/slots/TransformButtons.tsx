@@ -36,7 +36,7 @@ export function RotateCcwButton() {
   const t = useT();
   return (
     <button type="button" className="board-netlines-toggle" data-testid="rotate-ccw"
-      title={t('ribbon.rotate.left', 'Rotate left 90° ({key})', { key: formatShortcut('rotateCCW') })} onClick={() => boardStore.rotateCCW()}>
+      title={t('ribbon.rotate.left', 'Rotate left 90° ({key})', { key: formatShortcut('rotateCCW', t) })} onClick={() => boardStore.rotateCCW()}>
       <IconRotate size={16} />
     </button>
   );
@@ -46,7 +46,7 @@ export function RotateCwButton() {
   const t = useT();
   return (
     <button type="button" className="board-netlines-toggle" data-testid="rotate-cw"
-      title={t('ribbon.rotate.right', 'Rotate right 90° ({key})', { key: formatShortcut('rotateCW') })} onClick={() => boardStore.rotateCW()}>
+      title={t('ribbon.rotate.right', 'Rotate right 90° ({key})', { key: formatShortcut('rotateCW', t) })} onClick={() => boardStore.rotateCW()}>
       <IconRotateClockwise size={16} />
     </button>
   );
@@ -115,7 +115,7 @@ export function TransformMenuButton({ ctx }: { ctx: SlotCtx }) {
           items={[
             { kind: 'header', label: /* i18n: menu header: rotate / mirror / flip options */ t('ribbon.transform.header', 'Transform') },
             { label: t('ribbon.transform.rotate180', 'Rotate 180°'), testId: 'transform-rotate-180', onSelect: () => boardStore.rotate180() },
-            { label: t('ribbon.transform.mirrorH', 'Mirror horizontally'), testId: 'transform-mirror-h', hint: formatShortcut('mirrorBoard'), onSelect: () => boardStore.flipHorizontal() },
+            { label: t('ribbon.transform.mirrorH', 'Mirror horizontally'), testId: 'transform-mirror-h', hint: formatShortcut('mirrorBoard', t), onSelect: () => boardStore.flipHorizontal() },
             { label: t('ribbon.transform.mirrorV', 'Mirror vertically'), testId: 'transform-mirror-v', onSelect: () => boardStore.flipVertical() },
             { kind: 'sep' },
             { kind: 'header', label: /* i18n: around which axis the board turns when flipped to its other side */ t('ribbon.transform.flipAxis', 'Flip axis') },

@@ -1,4 +1,6 @@
 // src/frontend/src/store/overlay-layout.ts
+import { msg, type MessageRef } from '../i18n';
+
 /**
  * BoardViewer overlay slot model — single source of truth for the slot
  * registry, its labels, the default order, the pure edit operations, and
@@ -42,34 +44,39 @@ const NAMED_SLOT_IDS: ReadonlySet<NamedSlotId> = new Set([
 
 /** Human names, used by the ribbon's right-click menu and the Settings
  *  editor. Short, noun-first, no trailing state ("Hover info", not
- *  "Hover info: ON" — the button's own title carries the state). */
-export const SLOT_LABELS: Readonly<Record<NamedSlotId, string>> = {
-  sideSwitch:    'Side',
-  butterfly:     'Butterfly',
-  rotateCCW:     'Rotate left',
-  rotateCW:      'Rotate right',
-  transformMenu: 'More transforms',
-  history:       'History',
-  view3d:        '3D view',
-  traces:        'Traces',
-  pdfFollow:     'Follow PDF',
-  scrollMode:    'Scroll mode',
-  fitBoard:      'Fit board',
-  minimap:       'Minimap',
-  slides:        'Slide mode',
-  hoverInfo:     'Hover info',
-  netDim:        'Spotlight',
-  netLines:      'Net lines',
-  ghosts:        'Ghost parts',
-  diodeValues:   'Diode values',
-  partsDropdown: 'Find part',
-  netsDropdown:  'Find net',
-  sideFlipAxis:  'Flip axis',
-  legendHelp:    'Legend',
+ *  "Hover info: ON" — the button's own title carries the state).
+ *  `MessageRef`s, not strings — this is a module-level registry, so it
+ *  cannot call `t()`; the consuming component resolves each ref with
+ *  `t(ref)` at render time. */
+export const SLOT_LABELS: Readonly<Record<NamedSlotId, MessageRef>> = {
+  sideSwitch:    msg('overlayLayout.slot.sideSwitch', 'Side'),
+  butterfly:     msg('overlayLayout.slot.butterfly', 'Butterfly'),
+  rotateCCW:     msg('overlayLayout.slot.rotateCCW', 'Rotate left'),
+  rotateCW:      msg('overlayLayout.slot.rotateCW', 'Rotate right'),
+  transformMenu: msg('overlayLayout.slot.transformMenu', 'More transforms'),
+  history:       msg('overlayLayout.slot.history', 'History'),
+  view3d:        msg('overlayLayout.slot.view3d', '3D view'),
+  traces:        msg('overlayLayout.slot.traces', 'Traces'),
+  pdfFollow:     msg('overlayLayout.slot.pdfFollow', 'Follow PDF'),
+  scrollMode:    msg('overlayLayout.slot.scrollMode', 'Scroll mode'),
+  fitBoard:      msg('overlayLayout.slot.fitBoard', 'Fit board'),
+  minimap:       msg('overlayLayout.slot.minimap', 'Minimap'),
+  slides:        msg('overlayLayout.slot.slides', 'Slide mode'),
+  hoverInfo:     msg('overlayLayout.slot.hoverInfo', 'Hover info'),
+  netDim:        msg('overlayLayout.slot.netDim', 'Spotlight'),
+  netLines:      msg('overlayLayout.slot.netLines', 'Net lines'),
+  ghosts:        msg('overlayLayout.slot.ghosts', 'Ghost parts'),
+  diodeValues:   msg('overlayLayout.slot.diodeValues', 'Diode values'),
+  partsDropdown: msg('overlayLayout.slot.partsDropdown', 'Find part'),
+  netsDropdown:  msg('overlayLayout.slot.netsDropdown', 'Find net'),
+  sideFlipAxis:  msg('overlayLayout.slot.sideFlipAxis', 'Flip axis'),
+  legendHelp:    msg('overlayLayout.slot.legendHelp', 'Legend'),
 };
 
-export function slotLabel(id: OverlaySlotId): string {
-  return isSeparatorId(id) ? 'Separator' : SLOT_LABELS[id];
+const SEPARATOR_LABEL = msg('overlayLayout.slot.separator', 'Separator');
+
+export function slotLabel(id: OverlaySlotId): MessageRef {
+  return isSeparatorId(id) ? SEPARATOR_LABEL : SLOT_LABELS[id];
 }
 
 /** True for `sep1`, `sep2`, … — any `sep` followed by a positive integer. */

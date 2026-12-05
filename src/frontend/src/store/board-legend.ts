@@ -16,15 +16,19 @@ import {
   type PinGroup, type RenderSettings,
 } from './render-settings';
 import { DIODE_RED_BELOW_MV, DIODE_YELLOW_UPTO_MV, DIODE_COLOR } from './diode-readings';
+import { msg, type MessageRef } from '../i18n';
 
 export type LegendMode = 'pins' | 'parts' | 'readings' | 'lines' | 'keys';
 
-export const LEGEND_MODES: ReadonlyArray<{ id: LegendMode; label: string; title: string }> = [
-  { id: 'pins',     label: 'Pins',     title: 'Pin colours: which rule coloured a pin, and how many pins on this board' },
-  { id: 'parts',    label: 'Parts',    title: 'Component colours by type' },
-  { id: 'readings', label: 'Readings', title: 'Diode reading colours' },
-  { id: 'lines',    label: 'Lines',    title: 'Net lines and selection colours' },
-  { id: 'keys',     label: 'Keys',     title: 'Board keys' },
+/** `label`/`title` are `MessageRef`s — this is a module-level registry, so
+ *  it cannot call `t()`; the consuming component (BoardLegend.tsx) resolves
+ *  each ref with `t(ref)` at render time. */
+export const LEGEND_MODES: ReadonlyArray<{ id: LegendMode; label: MessageRef; title: MessageRef }> = [
+  { id: 'pins',     label: msg('boardLegend.mode.pins.label', 'Pins'),     title: msg('boardLegend.mode.pins.title', 'Pin colours: which rule coloured a pin, and how many pins on this board') },
+  { id: 'parts',    label: msg('boardLegend.mode.parts.label', 'Parts'),    title: msg('boardLegend.mode.parts.title', 'Component colours by type') },
+  { id: 'readings', label: msg('boardLegend.mode.readings.label', 'Readings'), title: msg('boardLegend.mode.readings.title', 'Diode reading colours') },
+  { id: 'lines',    label: msg('boardLegend.mode.lines.label', 'Lines'),    title: msg('boardLegend.mode.lines.title', 'Net lines and selection colours') },
+  { id: 'keys',     label: msg('boardLegend.mode.keys.label', 'Keys'),     title: msg('boardLegend.mode.keys.title', 'Board keys') },
 ];
 
 export interface PinLegend {
@@ -80,8 +84,8 @@ export function pinLegend(board: BoardData, groups: readonly PinGroup[]): PinLeg
 export function partTypeCounts(board: BoardData, s: RenderSettings): Map<string, number> {
   const out = new Map<string, number>();
   for (const part of board.parts) {
-    const t = resolvePartType(part.name, s);
-    if (t) out.set(t.id, (out.get(t.id) ?? 0) + 1);
+    const pt = resolvePartType(part.name, s);
+    if (pt) out.set(pt.id, (out.get(pt.id) ?? 0) + 1);
   }
   return out;
 }

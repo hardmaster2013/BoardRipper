@@ -15,6 +15,7 @@ import {
   type AutoBindRules, type AutoBindReport,
 } from '../../store/databank-store';
 import { boardStore } from '../../store/board-store';
+import { useT } from '../../i18n/react';
 
 const RULE_ORDER = ['exact', 'number', 'fuzzy', 'lone'] as const;
 
@@ -27,6 +28,7 @@ function RadiusSelect({ value, onChange }: { value: number; onChange: (n: number
 }
 
 export function AutoBindSection() {
+  const t = useT();
   const { backendAvailable, electronMode } = useDatabank();
   const [enabled, setEnabled] = useState(false);
   const [rules, setRules] = useState<AutoBindRules>(DEFAULT_AUTOBIND_RULES);
@@ -70,7 +72,7 @@ export function AutoBindSection() {
     try {
       const r = await databankStore.previewAutoBind(rules);
       if (r) { setReport(r); setExisting(r.existing ?? {}); }
-      else setNote('Preview failed — see the Debug panel.');
+      else setNote(t('autoBind.note.previewFailed', 'Preview failed — see the Debug panel.'));
     } finally { setBusy(''); }
   };
 
@@ -80,19 +82,28 @@ export function AutoBindSection() {
       const r = await databankStore.runAutoBind(rules);
       if (r) {
         setReport(r); setExisting(r.existing ?? {});
-        setNote(`Linked ${r.inserted} of ${r.boards} unbound boards.`);
-        boardStore.addToast(`Linked ${r.inserted} board${r.inserted === 1 ? '' : 's'} to PDFs`, 'info');
-      } else setNote('Linking failed — see the Debug panel.');
+        setNote(t('autoBind.note.linked', 'Linked {inserted} of {total} unbound boards.', { inserted: r.inserted, total: r.boards }));
+        boardStore.addToast(
+          t('autoBind.toast.linked', '{n, plural, one {Linked # board to PDFs} other {Linked # boards to PDFs}}', { n: r.inserted }),
+          'info',
+        );
+      } else setNote(t('autoBind.note.linkFailed', 'Linking failed — see the Debug panel.'));
     } finally { setBusy(''); }
   };
 
   const remove = async (rule: string) => {
-    const label = rule === '*' ? 'every automatic link' : `the links made by "${AUTOBIND_RULE_LABEL[rule] ?? rule}"`;
-    if (!confirm(`Remove ${label}? Links you made by hand are kept.`)) return;
+    const label = rule === '*'
+      ? t('autoBind.confirm.everyLink', 'every automatic link')
+      : t('autoBind.confirm.rulesLinks', 'the links made by "{rule}"', { rule: AUTOBIND_RULE_LABEL[rule] ?? rule });
+    if (!confirm(t('autoBind.confirm.remove', 'Remove {label}? Links you made by hand are kept.', { label }))) return;
     setBusy('delete');
     try {
       const r = await databankStore.deleteAutoBindings(rule);
-      if (r) { setExisting(r.existing ?? {}); setNote(`Removed ${r.deleted} link${r.deleted === 1 ? '' : 's'}.`); setReport(null); }
+      if (r) {
+        setExisting(r.existing ?? {});
+        setNote(t('autoBind.note.removed', '{n, plural, one {Removed # link.} other {Removed # links.}}', { n: r.deleted }));
+        setReport(null);
+      }
     } finally { setBusy(''); }
   };
 
@@ -102,11 +113,11 @@ export function AutoBindSection() {
 
   return (
     <div className="settings-subsection autobind" data-testid="autobind-section">
-      <div className="settings-subsection-label">Automatic linking</div>
+      <div className="settings-subsection-label">{t('autoBind.title', 'Automatic linking')}</div>
 
       <div className="settings-row settings-toggle-row">
-        <label className="settings-label" title="Runs the rules below at the end of every scan, for boards that have no link yet">
-          Link boards to PDFs during scans
+        <label className="settings-label" title={t('autoBind.master.title', 'Runs the rules below at the end of every scan, for boards that have no link yet')}>
+          {t('autoBind.master.label', 'Link boards to PDFs during scans')}
         </label>
         <input type="checkbox" checked={enabled} onChange={e => toggleMaster(e.target.checked)} data-testid="autobind-enabled" />
       </div>
@@ -114,52 +125,51 @@ export function AutoBindSection() {
       <div className="autobind-rules">
         <label className="autobind-rule">
           <input type="checkbox" checked={rules.exact} onChange={e => persistRules({ ...rules, exact: e.target.checked })} />
-          <span className="autobind-rule-name">1. Same name</span>
-          <span className="autobind-rule-hint">board.brd ↔ board.pdf, anywhere in the library</span>
+          <span className="autobind-rule-name">{t('autoBind.rule.exact.name', '1. Same name')}</span>
+          <span className="autobind-rule-hint">{t('autoBind.rule.exact.hint', 'board.brd ↔ board.pdf, anywhere in the library')}</span>
         </label>
         <label className="autobind-rule">
           <input type="checkbox" checked={rules.number} onChange={e => persistRules({ ...rules, number: e.target.checked })} />
-          <span className="autobind-rule-name">2. Board number in the PDF name</span>
-          <span className="autobind-rule-hint">820-01234.brd ↔ "820-01234 schematic.pdf", anywhere</span>
+          <span className="autobind-rule-name">{t('autoBind.rule.number.name', '2. Board number in the PDF name')}</span>
+          <span className="autobind-rule-hint">{t('autoBind.rule.number.hint', '820-01234.brd ↔ "820-01234 schematic.pdf", anywhere')}</span>
         </label>
         <label className="autobind-rule">
           <input type="checkbox" checked={rules.fuzzy.on} onChange={e => persistRules({ ...rules, fuzzy: { ...rules.fuzzy, on: e.target.checked } })} />
-          <span className="autobind-rule-name">3. Similar name</span>
+          <span className="autobind-rule-name">{t('autoBind.rule.fuzzy.name', '3. Similar name')}</span>
           <span className="autobind-rule-hint">
-            at least{' '}
+            {t('autoBind.rule.fuzzy.atLeast', 'at least')}{' '}
             <input type="number" min={1} max={100} value={rules.fuzzy.min} className="autobind-pct"
               onChange={e => persistRules({ ...rules, fuzzy: { ...rules.fuzzy, min: Math.max(1, Math.min(100, Number(e.target.value) || 1)) } })} />
-            % of the shorter name's words, within{' '}
+            {t('autoBind.rule.fuzzy.ofWordsWithin', "% of the shorter name's words, within")}{' '}
             <RadiusSelect value={rules.fuzzy.radius} onChange={r => persistRules({ ...rules, fuzzy: { ...rules.fuzzy, radius: r } })} />
           </span>
         </label>
         <label className="autobind-rule">
           <input type="checkbox" checked={rules.lone.on} onChange={e => persistRules({ ...rules, lone: { ...rules.lone, on: e.target.checked } })} />
-          <span className="autobind-rule-name">4. Only PDF in the folder</span>
+          <span className="autobind-rule-name">{t('autoBind.rule.lone.name', '4. Only PDF in the folder')}</span>
           <span className="autobind-rule-hint">
-            within <RadiusSelect value={rules.lone.radius} onChange={r => persistRules({ ...rules, lone: { ...rules.lone, radius: r } })} />
+            {t('autoBind.rule.lone.within', 'within')} <RadiusSelect value={rules.lone.radius} onChange={r => persistRules({ ...rules, lone: { ...rules.lone, radius: r } })} />
             {' '}
             <label className="autobind-sub">
               <input type="checkbox" checked={rules.lone.require_one_board}
                 onChange={e => persistRules({ ...rules, lone: { ...rules.lone, require_one_board: e.target.checked } })} />
-              only if the folder has one board too
+              {t('autoBind.rule.lone.requireOneBoard', 'only if the folder has one board too')}
             </label>
           </span>
         </label>
         <p className="settings-hint">
-          Links are made by the first rule that matches. Rules 3 and 4 can link the wrong PDF — preview first.
-          Turning a rule on only adds links; turning it off removes nothing. Every link remembers its rule.
+          {t('autoBind.rules.hint', 'Links are made by the first rule that matches. Rules 3 and 4 can link the wrong PDF — preview first. Turning a rule on only adds links; turning it off removes nothing. Every link remembers its rule.')}
         </p>
       </div>
 
       <div className="settings-row-field">
-        <span>Boards without a link</span>
+        <span>{t('autoBind.unbound.label', 'Boards without a link')}</span>
         <span className="settings-pdfindex-actions">
           <button className="settings-action-btn" onClick={preview} disabled={busy !== ''} data-testid="autobind-preview">
-            {busy === 'preview' ? 'Previewing…' : 'Preview'}
+            {busy === 'preview' ? t('autoBind.action.previewing', 'Previewing…') : t('autoBind.action.preview', 'Preview')}
           </button>
           <button className="settings-action-btn" onClick={run} disabled={busy !== ''} data-testid="autobind-run">
-            {busy === 'run' ? 'Linking…' : 'Link now'}
+            {busy === 'run' ? t('autoBind.action.linking', 'Linking…') : t('autoBind.action.linkNow', 'Link now')}
           </button>
         </span>
       </div>
@@ -167,19 +177,29 @@ export function AutoBindSection() {
       {report && (
         <div className="autobind-report" data-testid="autobind-report">
           <div>
-            Would link <b>{report.total}</b> of {report.boards} unbound boards
+            {t('autoBind.report.wouldLink', 'Would link {total} of {boards} unbound boards', { total: report.total, boards: report.boards })}
             {report.total > 0 && (
               <> — {RULE_ORDER.filter(r => report.counts[r]).map(r => `${AUTOBIND_RULE_LABEL[r]} ${report.counts[r]}`).join(' · ')}</>
             )}
           </div>
           {RULE_ORDER.filter(r => (report.samples[r] ?? []).length > 0).map(r => (
             <details key={r} className="autobind-samples">
-              <summary>{AUTOBIND_RULE_LABEL[r]} — {report.counts[r]} link{report.counts[r] === 1 ? '' : 's'}, examples</summary>
+              <summary>
+                {t('autoBind.report.ruleLinks', '{rule} — {n, plural, one {# link} other {# links}}, examples', {
+                  rule: AUTOBIND_RULE_LABEL[r], n: report.counts[r],
+                })}
+              </summary>
               <ul>
                 {report.samples[r].map(c => (
                   <li key={`${c.board_id}-${c.pdf_id}`} title={`${c.board_path} ↔ ${c.pdf_path}`}>
                     <span>{c.board_name}</span> ↔ <span>{c.pdf_name}</span>
-                    {r === 'fuzzy' && <em> {c.score} %{c.shared?.length ? ` · shares ${c.shared.join(', ')}` : ''}</em>}
+                    {r === 'fuzzy' && (
+                      <em>
+                        {' '}{c.score} %{c.shared?.length
+                          ? t('autoBind.report.sharesWords', ' · shares {words}', { words: c.shared.join(', ') })
+                          : ''}
+                      </em>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -190,14 +210,21 @@ export function AutoBindSection() {
 
       {existingTotal > 0 && (
         <div className="autobind-existing" data-testid="autobind-existing">
-          <span>Automatic links in the database:</span>
+          <span>{t('autoBind.existing.label', 'Automatic links in the database:')}</span>
           {Object.entries(existing).filter(([, n]) => n > 0).map(([r, n]) => (
             <span key={r} className="autobind-existing-item">
               {AUTOBIND_RULE_LABEL[r] ?? r} <b>{n}</b>
-              <button type="button" onClick={() => remove(r)} disabled={busy !== ''} title={`Remove the ${n} link${n === 1 ? '' : 's'} this rule made`}>remove</button>
+              <button
+                type="button"
+                onClick={() => remove(r)}
+                disabled={busy !== ''}
+                title={t('autoBind.existing.removeTitle', '{n, plural, one {Remove the # link this rule made} other {Remove the # links this rule made}}', { n })}
+              >
+                {t('autoBind.existing.remove', 'remove')}
+              </button>
             </span>
           ))}
-          <button type="button" onClick={() => remove('*')} disabled={busy !== ''}>remove all</button>
+          <button type="button" onClick={() => remove('*')} disabled={busy !== ''}>{t('autoBind.existing.removeAll', 'remove all')}</button>
         </div>
       )}
       {note && <p className="settings-hint">{note}</p>}

@@ -20,6 +20,7 @@ import { buildLabelMesh, type LabelSpec } from './part-labels';
 import { SEL_COLOURS, DEFAULT_VIEW3D_SETTINGS, QUALITY_PRESETS, type View3DSettings } from '../store/view3d-store';
 import type { GhostMode, NetLineMode } from '../store/board-store';
 import { renderSettingsStore, isGroundNet } from '../store/render-settings';
+import { t } from '../i18n';
 
 export type View3DPreset = 'iso' | 'top' | 'bottom';
 const T = 1.6, TOP = T / 2;
@@ -181,15 +182,15 @@ export class Board3DRenderer {
     for (const root of [this.boardRoot, this.stackRoot, this.partsRoot, this.pickRoot, this.hlRoot, this.labelRoot]) disposeTree(root);
     this.pickBoxes = []; this.partByIndex.clear(); this.stack = null; this.padMeshes = []; this.sideOffset = 0; this.netIds = new Map();
     const stages: [string, () => void][] = [
-      ['Board faces', () => this.buildBoard(model)], ['Copper layers', () => this.buildStack(model)],
-      ['Parts', () => { this.buildParts(model); if (this.settings.parts !== 'solid') this.applyPartsMode(); }],
-      ['Picking', () => this.buildPickGrids(model)], ['Labels', () => this.buildLabels(model)],
+      [t('board3d.stage.boardFaces', 'Board faces'), () => this.buildBoard(model)], [t('board3d.stage.copperLayers', 'Copper layers'), () => this.buildStack(model)],
+      [t('board3d.stage.parts', 'Parts'), () => { this.buildParts(model); if (this.settings.parts !== 'solid') this.applyPartsMode(); }],
+      [t('board3d.stage.picking', 'Picking'), () => this.buildPickGrids(model)], [t('board3d.stage.labels', 'Labels'), () => this.buildLabels(model)],
     ];
     for (let i = 0; i < stages.length; i++) {
       if (onStage) { await onStage(stages[i][0], i, stages.length); if (this.disposed || gen !== this.buildGen) return; }
       stages[i][1]();
     }
-    if (onStage) await onStage('Ready', stages.length, stages.length);
+    if (onStage) await onStage(t('board3d.stage.ready', 'Ready'), stages.length, stages.length);
     if (this.disposed || gen !== this.buildGen) return;
     this.building = false;
     const span = Math.max(model.width, model.height);

@@ -17,6 +17,7 @@ import { pdfStore } from '../store/pdf-store';
 import {
   addWatermarkTerm, removeWatermarkTerm, setPruneInvisible, setStripWatermarkImages, setWatermarkTextEnabled,
 } from '../store/pdf-filter-actions';
+import { useT } from '../i18n/react';
 import './PdfFilterMenu.css';
 
 const subscribeSettings = (cb: () => void) => renderSettingsStore.subscribe(cb);
@@ -29,6 +30,7 @@ function staleKey(): string {
 }
 
 export function PdfFilterMenu({ fileName }: { fileName: string }) {
+  const t = useT();
   const g = useSyncExternalStore(subscribeSettings, getGlobal);
   // Staleness depends on both stores: the settings say what a document should
   // be parsed with, the pdf store says what it was parsed with.
@@ -69,8 +71,8 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (menuRef.current?.contains(t) || btnRef.current?.contains(t)) return;
+      const target = e.target as Node;
+      if (menuRef.current?.contains(target) || btnRef.current?.contains(target)) return;
       close();
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
@@ -116,8 +118,10 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
   };
 
   const reloadLabel = reloading
-    ? 'Reloading…'
-    : stale.length > 1 ? `Reload & re-parse ${stale.length} open PDFs` : 'Reload & re-parse PDF';
+    ? t('pdfFilter.reload.reloading', 'Reloading…')
+    : stale.length > 1
+      ? t('pdfFilter.reload.multiple', 'Reload & re-parse {n} open PDFs', { n: stale.length })
+      : t('pdfFilter.reload.single', 'Reload & re-parse PDF');
 
   return (
     <div className="pdf-corrector-wrapper">
@@ -128,7 +132,7 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
         data-testid="pdf-filter-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        title={stale.length > 0 ? 'PDF filters — reload needed to apply a change' : 'PDF filters'}
+        title={stale.length > 0 ? t('pdfFilter.button.titleReloadNeeded', 'PDF filters — reload needed to apply a change') : t('pdfFilter.button.title', 'PDF filters')}
         onClick={e => { setDoc(e.currentTarget.ownerDocument); setOpen(v => !v); }}
       >
         <IconWand size={14} />
@@ -136,8 +140,8 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
         {stale.length > 0 && <span className="pdf-filter-dot" data-testid="pdf-filter-dot" />}
       </button>
       {open && createPortal(
-        <div ref={menuRef} className="quick-menu pdf-filter-menu" role="menu" aria-label="PDF filters" data-testid="pdf-filter-menu">
-          <div className="quick-menu-header">Watermarks · all PDFs</div>
+        <div ref={menuRef} className="quick-menu pdf-filter-menu" role="menu" aria-label={t('pdfFilter.menu.ariaLabel', 'PDF filters')} data-testid="pdf-filter-menu">
+          <div className="quick-menu-header">{t('pdfFilter.menu.watermarksHeader', 'Watermarks · all PDFs')}</div>
           <button
             type="button"
             role="menuitemcheckbox"
@@ -146,13 +150,13 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
             onClick={() => setWatermarkTextEnabled(!textOn)}
           >
             <span className="quick-menu-tick">{textOn ? '✓' : ''}</span>
-            Hide watermark text
+            {t('pdfFilter.menu.hideWatermarkText', 'Hide watermark text')}
           </button>
           <div className={`pdf-filter-terms${textOn ? '' : ' off'}`}>
-            {terms.map(t => (
-              <span key={t} className="pdf-filter-term" data-testid="pdf-filter-term">
-                {t}
-                <button type="button" aria-label={`Remove ${t}`} onClick={() => removeWatermarkTerm(t)}>
+            {terms.map(term => (
+              <span key={term} className="pdf-filter-term" data-testid="pdf-filter-term">
+                {term}
+                <button type="button" aria-label={t('pdfFilter.terms.removeAriaLabel', 'Remove {term}', { term })} onClick={() => removeWatermarkTerm(term)}>
                   <IconX size={10} />
                 </button>
               </span>
@@ -160,39 +164,39 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
             <input
               className="pdf-filter-term-input"
               data-testid="pdf-filter-term-input"
-              placeholder="Add term…"
+              placeholder={t('pdfFilter.terms.addPlaceholder', 'Add term…')}
               value={draft}
               onChange={e => { setDraft(e.target.value); if (dupe) setDupe(null); }}
               onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commitDraft(); } }}
               onBlur={() => { if (draft.trim()) commitDraft(); }}
             />
-            {dupe && <span className="pdf-filter-dupe" data-testid="pdf-filter-dupe">“{dupe}” is already listed</span>}
+            {dupe && <span className="pdf-filter-dupe" data-testid="pdf-filter-dupe">{t('pdfFilter.terms.duplicate', '“{term}” is already listed', { term: dupe })}</span>}
           </div>
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={stripOn}
             data-testid="pdf-filter-strip-images"
-            title="Remove images up to 50 px (logos, stamps) before the PDF is parsed. Applies on reload."
+            title={t('pdfFilter.menu.stripImagesTitle', 'Remove images up to 50 px (logos, stamps) before the PDF is parsed. Applies on reload.')}
             onClick={() => setStripWatermarkImages(!stripOn)}
           >
             <span className="quick-menu-tick">{stripOn ? '✓' : ''}</span>
-            Strip small watermark images
-            <span className="pdf-filter-note">on reload</span>
+            {t('pdfFilter.menu.stripImages', 'Strip small watermark images')}
+            <span className="pdf-filter-note">{t('pdfFilter.menu.onReload', 'on reload')}</span>
           </button>
           <div className="quick-menu-sep" role="separator" />
-          <div className="quick-menu-header">Performance</div>
+          <div className="quick-menu-header">{t('pdfFilter.menu.performanceHeader', 'Performance')}</div>
           <button
             type="button"
             role="menuitemcheckbox"
             aria-checked={pruneOn}
             data-testid="pdf-filter-prune"
-            title="Skip content that cannot be seen — transparent images, invisible fills, empty transparency groups. The page looks the same; some PDFs scroll and zoom much faster. Applies on reload."
+            title={t('pdfFilter.menu.skipInvisibleTitle', 'Skip content that cannot be seen — transparent images, invisible fills, empty transparency groups. The page looks the same; some PDFs scroll and zoom much faster. Applies on reload.')}
             onClick={() => setPruneInvisible(!pruneOn)}
           >
             <span className="quick-menu-tick">{pruneOn ? '✓' : ''}</span>
-            Skip invisible content
-            <span className="pdf-filter-note">on reload</span>
+            {t('pdfFilter.menu.skipInvisible', 'Skip invisible content')}
+            <span className="pdf-filter-note">{t('pdfFilter.menu.onReload', 'on reload')}</span>
           </button>
           <div className="quick-menu-sep" role="separator" />
           <button
@@ -201,7 +205,7 @@ export function PdfFilterMenu({ fileName }: { fileName: string }) {
             className="pdf-filter-reload"
             data-testid="pdf-filter-reload"
             disabled={stale.length === 0 || reloading}
-            title={stale.length === 0 ? 'Every open PDF is parsed with the current settings' : stale.join('\n')}
+            title={stale.length === 0 ? t('pdfFilter.reload.allCurrent', 'Every open PDF is parsed with the current settings') : stale.join('\n')}
             onClick={() => { void reload(); }}
           >
             <span className="quick-menu-tick"><IconRefresh size={12} /></span>

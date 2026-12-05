@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { useT } from '../../i18n/react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useLanguage, useT } from '../../i18n/react';
+import { msg, type MessageRef, type UiLang } from '../../i18n';
 import { useDatabank } from '../../hooks/useDatabank';
 import { databankStore } from '../../store/databank-store';
 import { isLiteBuild } from '../../store/build-mode';
@@ -35,6 +36,7 @@ import {
 import { sessionRant } from './rants';
 import { renderMarkdown } from './markdown';
 import instructionsMd from './instructions.md?raw';
+import instructionsPtMd from './instructions.pt.md?raw';
 import { hdrTileUrl } from '../../renderer/hdr-selection-outline';
 
 // ─────────────────────────────────────────────────────────────
@@ -193,6 +195,7 @@ function CollapsibleCard({
   defaultCollapsed,
   children,
 }: CollapsibleCardProps) {
+  const t = useT();
   const [collapsed, setCollapsed] = useCardCollapsed(id, defaultCollapsed);
   return (
     <section
@@ -205,8 +208,8 @@ function CollapsibleCard({
           type="button"
           className="home-card-toggle"
           onClick={() => setCollapsed(!collapsed)}
-          title={collapsed ? 'Expand' : 'Collapse'}
-          aria-label={collapsed ? 'Expand section' : 'Collapse section'}
+          title={collapsed ? t('home.card.expand', 'Expand') : t('home.card.collapse', 'Collapse')}
+          aria-label={collapsed ? t('home.card.expandAria', 'Expand section') : t('home.card.collapseAria', 'Collapse section')}
           aria-expanded={!collapsed}
         >
           {collapsed ? '+' : '\u2212'}
@@ -222,9 +225,10 @@ function CollapsibleCard({
 // ─────────────────────────────────────────────────────────────
 
 function Banner() {
+  const t = useT();
   return (
     <header className="home-banner">
-      <h1 className="home-banner-title">***WELCOME YOU TO BOARDRIPPER***</h1>
+      <h1 className="home-banner-title">{t('home.banner.title', '***WELCOME YOU TO BOARDRIPPER***')}</h1>
       <p className="home-banner-rant">{sessionRant}</p>
     </header>
   );
@@ -239,14 +243,27 @@ function Banner() {
 // only make sense with a backend (Docker setup, the Library). The lite build
 // drops them — it was opening on "Run it in Docker (recommended)" with no
 // Docker to run — and every other build just drops the fence lines.
-const INSTRUCTIONS_BODY = instructionsMd
-  .replace(/^#\s+.*(?:\r?\n)?/, '')
-  .replace(/<!-- docker-only -->[\s\S]*?<!-- \/docker-only -->\r?\n?/g, m => (isLiteBuild() ? '' : m))
-  .replace(/^<!-- \/?docker-only -->\r?\n?/gm, '');
-const INSTRUCTIONS_TITLE = (() => {
-  const m = instructionsMd.match(/^#\s+(.+)/);
-  return m ? m[1].trim() : 'Getting started';
-})();
+//
+// The markdown itself is only hand-translated for pt (instructions.pt.md);
+// every other language falls back to the English source until someone
+// translates it too.
+const INSTRUCTIONS_SOURCE: Partial<Record<UiLang, string>> = { pt: instructionsPtMd };
+function instructionsBody(lang: UiLang): string {
+  const raw = INSTRUCTIONS_SOURCE[lang] ?? instructionsMd;
+  return raw
+    .replace(/^#\s+.*(?:\r?\n)?/, '')
+    .replace(/<!-- docker-only -->[\s\S]*?<!-- \/docker-only -->\r?\n?/g, m => (isLiteBuild() ? '' : m))
+    .replace(/^<!-- \/?docker-only -->\r?\n?/gm, '');
+}
+// Fallback title when the markdown has no H1 of its own — rare (the shipped
+// file always has one), but translated anyway for consistency with every
+// other card title on this page.
+const INSTRUCTIONS_TITLE_FALLBACK = msg('home.instructions.titleFallback', 'Getting started');
+function instructionsTitle(lang: UiLang): string | null {
+  const raw = INSTRUCTIONS_SOURCE[lang] ?? instructionsMd;
+  const m = raw.match(/^#\s+(.+)/);
+  return m ? m[1].trim() : null;
+}
 
 // ─────────────────────────────────────────────────────────────
 // Lite build: the open-a-file card. There is no Library and, on a tablet, no
@@ -258,10 +275,11 @@ const SAMPLE_BOARD = {
   // CC-BY-SA 4.0 — "Tomu, I'm" by Sean 'xobs' Cross, https://tomu.im (see THIRD_PARTY.md).
   url: './samples/tomu-fpga.kicad_pcb',
   name: 'tomu-fpga.kicad_pcb',
-  label: 'Tomu FPGA (KiCad, CC-BY-SA 4.0)',
+  label: msg('home.open.sampleLabel', 'Tomu FPGA (KiCad, CC-BY-SA 4.0)'),
 };
 
 function LiteOpenCard() {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const openPicker = () => fileInputRefs.board?.click();
   const openSample = async () => {
@@ -274,7 +292,12 @@ function LiteOpenCard() {
       dt.items.add(new File([buf], SAMPLE_BOARD.name, { type: 'application/octet-stream' }));
       await boardStore.loadFiles(dt.files);
     } catch (err) {
-      boardStore.addToast(`Could not load the sample board: ${err instanceof Error ? err.message : String(err)}`, 'error');
+      boardStore.addToast(
+        t('home.open.sampleError', 'Could not load the sample board: {message}', {
+          message: err instanceof Error ? err.message : String(err),
+        }),
+        'error',
+      );
     } finally {
       setBusy(false);
     }
@@ -283,25 +306,28 @@ function LiteOpenCard() {
     <section className="home-card home-open-card" data-testid="home-open-card">
       <div className="home-open-actions">
         <button type="button" className="home-open-btn home-open-btn-primary" onClick={openPicker} data-testid="home-open-btn">
-          <IconUpload size={18} stroke={1.75} /> Open a board or PDF
+          <IconUpload size={18} stroke={1.75} /> {t('home.open.openButton', 'Open a board or PDF')}
         </button>
         <FolderLibraryOpenButton className="home-open-btn" />
-        <button type="button" className="home-open-btn" onClick={openSample} disabled={busy} data-testid="home-sample-btn" title={SAMPLE_BOARD.label}>
-          {busy ? 'Loading…' : 'Try a sample board'}
+        <button type="button" className="home-open-btn" onClick={openSample} disabled={busy} data-testid="home-sample-btn" title={t(SAMPLE_BOARD.label)}>
+          {busy ? t('home.open.loading', 'Loading…') : t('home.open.sampleButton', 'Try a sample board')}
         </button>
       </div>
       <p className="home-open-note">
-        Everything runs in this browser tab. Nothing is uploaded. Pick a board and its schematic
-        PDF together and both open side by side.
+        {t('home.open.note', 'Everything runs in this browser tab. Nothing is uploaded. Pick a board and its schematic PDF together and both open side by side.')}
       </p>
     </section>
   );
 }
 
 function Instructions() {
+  const t = useT();
+  const lang = useLanguage();
+  const title = instructionsTitle(lang) ?? t(INSTRUCTIONS_TITLE_FALLBACK);
+  const body = useMemo(() => renderMarkdown(instructionsBody(lang)), [lang]);
   return (
-    <CollapsibleCard id="instructions" title={INSTRUCTIONS_TITLE} className="home-instructions">
-      {renderMarkdown(INSTRUCTIONS_BODY)}
+    <CollapsibleCard id="instructions" title={title} className="home-instructions">
+      {body}
     </CollapsibleCard>
   );
 }
@@ -310,24 +336,25 @@ function Instructions() {
 // Latest update card
 // ─────────────────────────────────────────────────────────────
 
-function formatRelativeTime(iso: string): string {
+function formatRelativeTime(iso: string, t: ReturnType<typeof useT>): string {
   const then = new Date(iso).getTime();
   if (isNaN(then)) return '';
   const diffMs = Date.now() - then;
   const s = Math.floor(diffMs / 1000);
-  if (s < 60) return 'just now';
+  if (s < 60) return t('home.update.justNow', 'just now');
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ago`;
+  if (m < 60) return t('home.update.minutesAgo', '{m}m ago', { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t('home.update.hoursAgo', '{h}h ago', { h });
   const d = Math.floor(h / 24);
-  if (d < 30) return `${d}d ago`;
+  if (d < 30) return t('home.update.daysAgo', '{d}d ago', { d });
   const mo = Math.floor(d / 30);
-  if (mo < 12) return `${mo}mo ago`;
-  return `${Math.floor(mo / 12)}y ago`;
+  if (mo < 12) return t('home.update.monthsAgo', '{mo}mo ago', { mo });
+  return t('home.update.yearsAgo', '{y}y ago', { y: Math.floor(mo / 12) });
 }
 
 function LatestUpdate() {
+  const t = useT();
   const state = useUpdateState();
   const installed = useInstalledRelease();
   const info = state.manifest;
@@ -336,11 +363,11 @@ function LatestUpdate() {
   return (
     <CollapsibleCard
       id="latest-update"
-      title="Latest update"
+      title={t('home.update.title', 'Latest update')}
       headerExtra={
         state.has_update ? (
           <span className={`home-update-badge${isImportant ? ' home-update-badge-important' : ''}`}>
-            {isImportant ? 'Important update' : 'Update available'}
+            {isImportant ? t('home.update.important', 'Important update') : t('home.update.available', 'Update available')}
           </span>
         ) : undefined
       }
@@ -359,11 +386,11 @@ function LatestUpdate() {
               <span className="home-update-tag">{info.version}</span>
             )}
             {info.released_at && (
-              <span className="home-update-date">· {formatRelativeTime(info.released_at)}</span>
+              <span className="home-update-date">· {formatRelativeTime(info.released_at, t)}</span>
             )}
             {info.notes_url && !isImportant && (
               <a href={info.notes_url} target="_blank" rel="noreferrer" className="home-update-date">
-                · Release notes ↗
+                {t('home.update.releaseNotesLink', '· Release notes ↗')}
               </a>
             )}
           </div>
@@ -376,7 +403,7 @@ function LatestUpdate() {
           <InstalledNotes installed={installed} showHeading={false} />
         </div>
       ) : (
-        <p className="home-card-empty">No release info — check your connection.</p>
+        <p className="home-card-empty">{t('home.update.noInfo', 'No release info — check your connection.')}</p>
       )}
     </CollapsibleCard>
   );
@@ -390,11 +417,12 @@ function InstalledNotes({ installed, showHeading }: {
   installed: { version: string; notes: string; notes_url?: string };
   showHeading: boolean;
 }) {
+  const t = useT();
   return (
     <div className="home-update-notes" data-testid="home-installed-notes">
       {showHeading && (
         <div className="home-update-notes-heading">
-          What&apos;s new in {installed.version} · yours
+          {t('home.update.notesHeading', "What's new in {version} · yours", { version: installed.version })}
         </div>
       )}
       <ReleaseNotes notes={installed.notes} maxLines={6} />
@@ -434,6 +462,7 @@ interface MatrixSlotProps {
 /** A single split-cell: muted modifier on the left, coloured action on the
  *  right. The action half is a button; a click cycles the slot's action. */
 function MatrixSlot({ modifier, actionLabel, color, testId, action, onClick }: MatrixSlotProps) {
+  const t = useT();
   return (
     <div className="home-bindings-cell">
       <span className="home-bindings-cell-mod">{modifier}</span>
@@ -443,7 +472,7 @@ function MatrixSlot({ modifier, actionLabel, color, testId, action, onClick }: M
         style={{ '--pill-color': color } as React.CSSProperties}
         data-testid={testId}
         data-action={action}
-        title="Click to change"
+        title={t('home.matrix.clickToChange', 'Click to change')}
         onClick={onClick}
       >
         {actionLabel}
@@ -474,13 +503,13 @@ function setGlobalSetting<K extends 'dragToZoom' | 'twoFingerPan'>(key: K, next:
   renderSettingsStore.applyGlobal(snap);
 }
 
-const DRAG_SLOT_LABELS: Record<'bare' | 'shift', string> = {
-  bare: 'Left-drag',
-  shift: 'Shift + Left-drag',
+const DRAG_SLOT_LABELS: Record<'bare' | 'shift', MessageRef> = {
+  bare: msg('home.drag.bare', 'Left-drag'),
+  shift: msg('home.drag.shift', 'Shift + Left-drag'),
 };
 
-const SCROLL_HINT = 'Click an action to change it. Pinch and Ctrl+Scroll always zoom, dragging always pans.';
-const DRAG_HINT = 'Click to swap left-drag and Shift+left-drag actions.';
+const SCROLL_HINT = msg('home.hints.scroll', 'Click an action to change it. Pinch and Ctrl+Scroll always zoom, dragging always pans.');
+const DRAG_HINT = msg('home.hints.drag', 'Click to swap left-drag and Shift+left-drag actions.');
 
 /** Board drag: still a two-way swap (`dragToZoom`), so a click on either
  *  cell flips both. */
@@ -492,13 +521,13 @@ function DragBindings() {
     shift: dragToZoom ? 'pan' : 'zoom',
   };
   return (
-    <MatrixRow label="Board: Drag" hint={DRAG_HINT}>
+    <MatrixRow label={t('home.matrix.boardDrag', 'Board: Drag')} hint={t(DRAG_HINT)}>
       {(['bare', 'shift'] as const).map((key) => {
         const action = bindings[key];
         return (
           <MatrixSlot
             key={key}
-            modifier={DRAG_SLOT_LABELS[key]}
+            modifier={t(DRAG_SLOT_LABELS[key])}
             actionLabel={t(ACTION_LABEL[action])}
             color={ACTION_COLOR[action]}
             action={action}
@@ -522,7 +551,7 @@ function ScrollBindings() {
     renderSettingsStore.applyGlobal({ ...snap, ...boardScrollSettings({ ...bindings, [slot]: action }) });
   };
   return (
-    <MatrixRow label="Board: Scroll" hint={bindings.shift === 'pan' ? SCROLL_HINT : SHIFT_SCROLL_NOTE}>
+    <MatrixRow label={t('home.matrix.boardScroll', 'Board: Scroll')} hint={bindings.shift === 'pan' ? t(SCROLL_HINT) : SHIFT_SCROLL_NOTE}>
       {BOARD_SLOTS.map((slot) => {
         const action = bindings[slot];
         return (
@@ -567,7 +596,7 @@ function PdfScrollBindings() {
   const isDefault = sameScrollBindings(bindings, DEFAULT_SCROLL_BINDINGS);
 
   return (
-    <MatrixRow label="PDF: Scroll" hint={bindings.shift === 'pan' ? SCROLL_HINT : SHIFT_SCROLL_NOTE}>
+    <MatrixRow label={t('home.matrix.pdfScroll', 'PDF: Scroll')} hint={bindings.shift === 'pan' ? t(SCROLL_HINT) : SHIFT_SCROLL_NOTE}>
       {SCROLL_SLOTS.map((slot) => {
         const action = bindings[slot];
         return (
@@ -583,7 +612,7 @@ function PdfScrollBindings() {
         );
       })}
       {!isDefault && (
-        <button type="button" className="home-bindings-reset" onClick={() => save(DEFAULT_SCROLL_BINDINGS)} title="Reset PDF bindings to default">
+        <button type="button" className="home-bindings-reset" onClick={() => save(DEFAULT_SCROLL_BINDINGS)} title={t('home.matrix.resetPdfBindings', 'Reset PDF bindings to default')}>
           ↺
         </button>
       )}
@@ -598,6 +627,7 @@ function PdfScrollBindings() {
  * the update. One click puts both surfaces on Pan; nothing else moves.
  */
 function ShiftScrollNote() {
+  const t = useT();
   const board = boardScrollBindings(useBoardScrollSettings());
   const [pdf, setPdf] = useState<ScrollBindings>(loadScrollBindings);
   useEffect(() => {
@@ -626,20 +656,21 @@ function ShiftScrollNote() {
     <div className="home-bindings-note" data-testid="home-shift-scroll-note">
       <span>{SHIFT_SCROLL_NOTE}</span>
       <button type="button" className="home-bindings-note-btn" onClick={fix} data-testid="home-shift-scroll-fix">
-        Set Shift + Scroll to Pan
+        {t('home.matrix.setShiftScrollToPan', 'Set Shift + Scroll to Pan')}
       </button>
     </div>
   );
 }
 
 function AutoSwitchToggle() {
+  const t = useT();
   const enabled = useAutoSwitch();
   return (
     <label
       className="home-toggle-row"
-      title="When you activate a board tab, its linked PDF tab is also activated (and vice versa)."
+      title={t('home.quickSettings.autoSwitchTitle', "When you activate a board tab, its linked PDF tab is also activated (and vice versa).")}
     >
-      <span>Auto-switch linked board ↔ PDF panel</span>
+      <span>{t('home.quickSettings.autoSwitchLabel', 'Auto-switch linked board ↔ PDF panel')}</span>
       <input
         type="checkbox"
         checked={enabled}
@@ -650,13 +681,14 @@ function AutoSwitchToggle() {
 }
 
 function AutoOpenPdfToggle() {
+  const t = useT();
   const { autoPdf } = useDatabank();
   return (
     <label
       className="home-toggle-row"
-      title="Open any PDF schematic that's been bound to a board automatically when the board opens."
+      title={t('home.quickSettings.autoOpenPdfTitle', "Open any PDF schematic that's been bound to a board automatically when the board opens.")}
     >
-      <span>Auto-open bound PDFs with their boards</span>
+      <span>{t('home.quickSettings.autoOpenPdfLabel', 'Auto-open bound PDFs with their boards')}</span>
       <input
         type="checkbox"
         checked={autoPdf}
@@ -705,6 +737,7 @@ function setGlobal<K extends 'hdrFocusGlow' | 'hdrGlowIntensity'>(
  *  The HDR outline can only be tiles, never live text or a shader — the
  *  renderer works the same way (see hdr-selection-outline.ts). */
 function HdrGlowCard() {
+  const t = useT();
   const enabled = useHdrGlow();
   const intensity = useHdrIntensity();
   const [capable, setCapable] = useState(isHdrCapable);
@@ -714,9 +747,9 @@ function HdrGlowCard() {
   return (
     <div className="ui-scale-full home-hdr-card" data-testid="home-hdr-card">
       <div className="ui-scale-full-label">
-        <span>HDR selection outline</span>
+        <span>{t('home.hdr.title', 'HDR selection outline')}</span>
         <span className={`ui-scale-full-readout${capable ? '' : ' home-hdr-readout-off'}`}>
-          {capable ? 'HDR detected' : 'no HDR detected'}
+          {capable ? t('home.hdr.detected', 'HDR detected') : t('home.hdr.notDetected', 'no HDR detected')}
         </span>
       </div>
       <div className="home-hdr-row">
@@ -731,22 +764,21 @@ function HdrGlowCard() {
               checked={enabled}
               onChange={(e) => setGlobal('hdrFocusGlow', e.target.checked)}
             />
-            <span>Turn on</span>
+            <span>{t('home.hdr.turnOn', 'Turn on')}</span>
           </label>
           <label className="home-hdr-slider">
             <input
               type="range" min={1} max={10} step={1} value={intensity}
               disabled={!enabled}
               onChange={(e) => setGlobal('hdrGlowIntensity', Number(e.target.value))}
-              aria-label="HDR outline intensity"
+              aria-label={t('home.hdr.intensityAriaLabel', 'HDR outline intensity')}
             />
             <span className="home-hdr-value">{intensity}</span>
           </label>
         </div>
       </div>
       <div className="ui-scale-full-hint">
-        The selected part's outline is drawn brighter than white. If both boards look the
-        same, this screen has no HDR and the setting does nothing.
+        {t('home.hdr.hint', "The selected part's outline is drawn brighter than white. If both boards look the same, this screen has no HDR and the setting does nothing.")}
       </div>
     </div>
   );
@@ -764,8 +796,8 @@ function HdrMockBoard({ label, hdr, rung }: { label: string; hdr: boolean; rung:
   return (
     <div className="home-hdr-mock">
       <span className="home-hdr-mock-label">{label}</span>
-      {parts.map(([l, t, w, h], i) => (
-        <div key={i} className="home-hdr-mock-part" style={{ left: l, top: t, width: w, height: h }} />
+      {parts.map(([l, tp, w, h], i) => (
+        <div key={i} className="home-hdr-mock-part" style={{ left: l, top: tp, width: w, height: h }} />
       ))}
       <div className="home-hdr-mock-part home-hdr-mock-bga" style={{ left: 46, top: 10, width: 28, height: 28 }} />
       <div className={`home-hdr-mock-sel${hdr ? ' is-hdr' : ''}`} style={{ left: 46, top: 10, width: 28, height: 28 }}>
@@ -796,14 +828,15 @@ function useThemeId(): string {
  * needs no edits.
  */
 function ThemeSelect() {
+  const t = useT();
   const activeId = useThemeId();
   const list = themeStore.list();
   return (
     <label
       className="home-toggle-row"
-      title="Board-side colour set: canvas background, board fill, outline / selection accent, plus any per-theme settings overrides. Interface chrome lives in the Accent / Background / Chrome pickers below."
+      title={t('home.theme.rowTooltip', 'Board-side colour set: canvas background, board fill, outline / selection accent, plus any per-theme settings overrides. Interface chrome lives in the Accent / Background / Chrome pickers below.')}
     >
-      <span>Board theme</span>
+      <span>{t('home.theme.label', 'Board theme')}</span>
       <select
         className="home-theme-select"
         value={activeId}
@@ -830,7 +863,7 @@ interface UiPickerProps {
   override: string | null;
   onChange: (hex: string) => void;
   onReset: () => void;
-  presets?: ReadonlyArray<{ hex: string; label: string }>;
+  presets?: ReadonlyArray<{ hex: string; label: MessageRef }>;
   resetTooltip: string;
   rowTooltip: string;
 }
@@ -845,6 +878,7 @@ function UiPickerRow({
   resetTooltip,
   rowTooltip,
 }: UiPickerProps) {
+  const t = useT();
   const eff = effective.toLowerCase();
   return (
     <div className="home-accent-row" title={rowTooltip}>
@@ -854,12 +888,13 @@ function UiPickerRow({
         className="home-accent-input"
         value={eff}
         onChange={(e) => onChange(e.target.value.toLowerCase())}
-        aria-label={`${label} colour`}
+        aria-label={t('home.color.ariaColour', '{label} colour', { label })}
       />
       {presets && (
-        <div className="home-accent-swatches" role="listbox" aria-label={`${label} presets`}>
+        <div className="home-accent-swatches" role="listbox" aria-label={t('home.color.ariaPresets', '{label} presets', { label })}>
           {presets.map((p) => {
             const active = p.hex.toLowerCase() === eff;
+            const label = t(p.label);
             return (
               <button
                 key={p.hex}
@@ -867,8 +902,8 @@ function UiPickerRow({
                 className={`home-accent-swatch${active ? ' active' : ''}`}
                 style={{ background: p.hex }}
                 onClick={() => onChange(p.hex)}
-                title={`${p.label} · ${p.hex.toUpperCase()}`}
-                aria-label={p.label}
+                title={`${label} · ${p.hex.toUpperCase()}`}
+                aria-label={label}
                 aria-pressed={active}
               />
             );
@@ -912,6 +947,7 @@ function useThemeOverrides() {
 }
 
 function InterfaceColorPickers() {
+  const t = useT();
   const activeId = useThemeId();
   const overrides = useThemeOverrides();
   const theme = themeStore.list().find((th) => th.id === activeId);
@@ -922,32 +958,32 @@ function InterfaceColorPickers() {
   return (
     <>
       <UiPickerRow
-        label="Accent"
+        label={t('home.color.accent', 'Accent')}
         effective={overrides.accent ?? themeAccent}
         override={overrides.accent}
         onChange={(h) => themeStore.setAccent(h)}
         onReset={() => themeStore.setAccent(null)}
         presets={ACCENT_PRESETS}
-        resetTooltip="Revert accent to the active board theme's default"
-        rowTooltip="Signal indicators: focus, active states, links. Pill colours and selection (yellow) are independent."
+        resetTooltip={t('home.color.accentResetTooltip', "Revert accent to the active board theme's default")}
+        rowTooltip={t('home.color.accentRowTooltip', 'Signal indicators: focus, active states, links. Pill colours and selection (yellow) are independent.')}
       />
       <UiPickerRow
-        label="Background"
+        label={t('home.color.background', 'Background')}
         effective={overrides.background ?? themeBg}
         override={overrides.background}
         onChange={(h) => themeStore.setBackground(h)}
         onReset={() => themeStore.setBackground(null)}
-        resetTooltip="Revert background to the active board theme's default"
-        rowTooltip="Canvas + interactive surface tier. Drives --bg-primary; --bg-secondary cascades 6% lighter."
+        resetTooltip={t('home.color.backgroundResetTooltip', "Revert background to the active board theme's default")}
+        rowTooltip={t('home.color.backgroundRowTooltip', 'Canvas + interactive surface tier. Drives --bg-primary; --bg-secondary cascades 6% lighter.')}
       />
       <UiPickerRow
-        label="Chrome"
+        label={t('home.color.chrome', 'Chrome')}
         effective={overrides.chrome ?? themeChrome}
         override={overrides.chrome}
         onChange={(h) => themeStore.setChrome(h)}
         onReset={() => themeStore.setChrome(null)}
-        resetTooltip="Revert chrome to the active board theme's default"
-        rowTooltip="Toolbar / status / tab strips. Drives --bg-tertiary; --border cascades 12% lighter."
+        resetTooltip={t('home.color.chromeResetTooltip', "Revert chrome to the active board theme's default")}
+        rowTooltip={t('home.color.chromeRowTooltip', 'Toolbar / status / tab strips. Drives --bg-tertiary; --border cascades 12% lighter.')}
       />
     </>
   );
@@ -965,6 +1001,7 @@ function compactNumber(n: number | undefined | null): string {
 }
 
 function LibraryStats() {
+  const t = useT();
   const { stats, scanStatus, libraryPath, backendAvailable, pdfIndexStats, folderState } = useDatabank();
 
   // Backend-free builds: the library is a folder this browser was pointed at.
@@ -972,9 +1009,9 @@ function LibraryStats() {
     if (folderState.kind === 'none') {
       return (
         <p className="home-card-empty">
-          No library folder yet.{' '}
+          {t('home.library.noFolderYet', 'No library folder yet.')}{' '}
           <FolderLibraryOpenButton className="home-settings-link">
-            Choose a folder →
+            {t('home.library.chooseFolder', 'Choose a folder →')}
           </FolderLibraryOpenButton>
         </p>
       );
@@ -982,18 +1019,18 @@ function LibraryStats() {
     return (
       <div className="home-stats">
         <div className="home-stats-row">
-          <span><strong>{compactNumber(stats?.boards ?? 0)}</strong> boards</span>
-          <span><strong>{compactNumber(stats?.pdfs ?? 0)}</strong> PDFs</span>
+          <span><strong>{compactNumber(stats?.boards ?? 0)}</strong> {t('home.library.boardsCount', 'boards')}</span>
+          <span><strong>{compactNumber(stats?.pdfs ?? 0)}</strong> {t('home.library.pdfsCount', 'PDFs')}</span>
         </div>
         <div className="home-stats-path" title={folderState.rootName}>
-          folder <code>{folderState.rootName}</code>
+          {t('home.library.folderPrefix', 'folder')} <code>{folderState.rootName}</code>
           {folderState.kind === 'detached' && (
             folderState.reason === 'permission'
-              ? ' — needs permission again'
-              : ' — index only until the folder is picked again'
+              ? t('home.library.permissionNeeded', ' — needs permission again')
+              : t('home.library.indexOnly', ' — index only until the folder is picked again')
           )}
         </div>
-        {scanStatus?.running && <div className="home-stats-scanning">Reading folder…</div>}
+        {scanStatus?.running && <div className="home-stats-scanning">{t('home.library.readingFolder', 'Reading folder…')}</div>}
       </div>
     );
   }
@@ -1001,7 +1038,7 @@ function LibraryStats() {
   if (!backendAvailable) {
     return (
       <p className="home-card-empty">
-        Backend unreachable — library stats will appear once the BoardRipper server is back.
+        {t('home.library.backendUnreachable', 'Backend unreachable — library stats will appear once the BoardRipper server is back.')}
       </p>
     );
   }
@@ -1011,9 +1048,9 @@ function LibraryStats() {
   if (!stats || (stats.boards + stats.pdfs === 0 && !scanning)) {
     return (
       <p className="home-card-empty">
-        Library not indexed yet. Mount your boards under <code>/library</code>, then{' '}
+        {t('home.library.notIndexedPrefix', 'Library not indexed yet. Mount your boards under')} <code>/library</code>{t('home.library.notIndexedSuffix', ', then')}{' '}
         <button type="button" className="home-settings-link" onClick={() => firstRunStore.show()}>
-          run the library setup →
+          {t('home.library.runSetup', 'run the library setup →')}
         </button>
       </p>
     );
@@ -1021,52 +1058,53 @@ function LibraryStats() {
   return (
     <div className="home-stats">
       <div className="home-stats-row">
-        <span><strong>{compactNumber(stats.boards)}</strong> boards</span>
-        <span><strong>{compactNumber(stats.pdfs)}</strong> PDFs</span>
-        <span><strong>{compactNumber(stats.bindings)}</strong> bindings</span>
-        <span><strong>{compactNumber(pdfIndexStats?.pages ?? 0)}</strong> PDF pages indexed</span>
+        <span><strong>{compactNumber(stats.boards)}</strong> {t('home.library.boardsCount', 'boards')}</span>
+        <span><strong>{compactNumber(stats.pdfs)}</strong> {t('home.library.pdfsCount', 'PDFs')}</span>
+        <span><strong>{compactNumber(stats.bindings)}</strong> {t('home.library.bindingsCount', 'bindings')}</span>
+        <span><strong>{compactNumber(pdfIndexStats?.pages ?? 0)}</strong> {t('home.library.pdfPagesIndexed', 'PDF pages indexed')}</span>
       </div>
       {libraryPath && (
         <div className="home-stats-path" title={libraryPath}>
-          mounted at <code>{libraryPath}</code>
+          {t('home.library.mountedAt', 'mounted at')} <code>{libraryPath}</code>
         </div>
       )}
-      {scanning && <div className="home-stats-scanning">Scan in progress…</div>}
+      {scanning && <div className="home-stats-scanning">{t('home.library.scanInProgress', 'Scan in progress…')}</div>}
     </div>
   );
 }
 
 function QuickSettings() {
+  const t = useT();
   const openSettings = useCallback(() => showSidebarTab('settings'), []);
   return (
-    <CollapsibleCard id="quick-settings" title="Quick settings">
+    <CollapsibleCard id="quick-settings" title={t('home.quickSettings.title', 'Quick settings')}>
       <div className="home-quick-section">
         <h3 className="home-quick-section-title">
-          Pan / zoom bindings
-          <span className="home-quick-section-hint">click a pill to change what it does</span>
+          {t('home.quickSettings.bindingsTitle', 'Pan / zoom bindings')}
+          <span className="home-quick-section-hint">{t('home.quickSettings.bindingsHint', 'click a pill to change what it does')}</span>
         </h3>
-        <div className="home-bindings-matrix" role="group" aria-label="Pan and zoom bindings">
+        <div className="home-bindings-matrix" role="group" aria-label={t('home.quickSettings.bindingsAriaLabel', 'Pan and zoom bindings')}>
           <DragBindings />
           <ScrollBindings />
           <PdfScrollBindings />
           <ShiftScrollNote />
           <div className="home-bindings-foot">
             <span className="home-bindings-foot-glyph" aria-hidden="true">↳</span>
-            Trackpad: two-finger scroll = mouse wheel · <strong>pinch always zooms</strong>
+            {t('home.quickSettings.trackpadPrefix', 'Trackpad: two-finger scroll = mouse wheel ·')} <strong>{t('home.quickSettings.trackpadBold', 'pinch always zooms')}</strong>
           </div>
         </div>
         <button
           type="button"
           className="home-settings-link"
           onClick={() => welcomeStore.show()}
-          title="Open the interactive setup — demonstrate the gesture you want for each action and it sets the binding."
+          title={t('home.quickSettings.gestureSetupTitle', 'Open the interactive setup — demonstrate the gesture you want for each action and it sets the binding.')}
         >
-          Set up by gesture (interactive) →
+          {t('home.quickSettings.gestureSetup', 'Set up by gesture (interactive) →')}
         </button>
       </div>
 
       <div className="home-quick-section">
-        <h3 className="home-quick-section-title">Behaviour</h3>
+        <h3 className="home-quick-section-title">{t('home.quickSettings.behaviourTitle', 'Behaviour')}</h3>
         <div className="home-toggle-stack">
           <AutoSwitchToggle />
           {!isLiteBuild() && <AutoOpenPdfToggle />}
@@ -1076,12 +1114,12 @@ function QuickSettings() {
       </div>
 
       <div className="home-quick-section">
-        <h3 className="home-quick-section-title">Library</h3>
+        <h3 className="home-quick-section-title">{t('home.quickSettings.libraryTitle', 'Library')}</h3>
         <LibraryStats />
       </div>
 
       <button type="button" className="home-settings-link" onClick={openSettings}>
-        Open full Settings →
+        {t('home.quickSettings.openSettings', 'Open full Settings →')}
       </button>
     </CollapsibleCard>
   );
@@ -1094,8 +1132,8 @@ function QuickSettings() {
 function ShortcutList() {
   const t = useT();
   return (
-    <CollapsibleCard id="shortcuts" title="Keyboard shortcuts">
-      <p className="home-shortcut-hint">Press <kbd>?</kbd> anytime to bring this list up over your work.</p>
+    <CollapsibleCard id="shortcuts" title={t('home.shortcuts.title', 'Keyboard shortcuts')}>
+      <p className="home-shortcut-hint">{t('home.shortcuts.hintPrefix', 'Press')} <kbd>?</kbd> {t('home.shortcuts.hintSuffix', 'anytime to bring this list up over your work.')}</p>
       <div className="home-shortcut-grid">
         {CATEGORY_ORDER.map((cat) => {
           const items = shortcuts.filter((s) => s.category === cat && !s.hideInList);
@@ -1107,7 +1145,7 @@ function ShortcutList() {
                 {items.map((s) => (
                   <li key={s.id} className="home-shortcut-row">
                     <span className="home-shortcut-label">{t(s.label)}</span>
-                    <kbd className="home-shortcut-key">{formatShortcut(s.id)}</kbd>
+                    <kbd className="home-shortcut-key">{formatShortcut(s.id, t)}</kbd>
                   </li>
                 ))}
               </ul>

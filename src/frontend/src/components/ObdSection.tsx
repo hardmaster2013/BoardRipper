@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useObdForBoard, type ObdData } from '../store/obd-store';
+import { useT } from '../i18n/react';
 
 /**
  * Compact OBD card for the Library file detail pane: variant chips,
@@ -10,6 +11,7 @@ import { useObdForBoard, type ObdData } from '../store/obd-store';
  * listing was just visual noise.
  */
 export function ObdSection({ boardNumber }: { boardNumber: string }) {
+  const t = useT();
   const obd = useObdForBoard(boardNumber);
 
   useEffect(() => {
@@ -37,11 +39,13 @@ export function ObdSection({ boardNumber }: { boardNumber: string }) {
   const d = firstFetched?.data;
   const counts = d
     ? [
-        `${d.nets.length} net${d.nets.length === 1 ? '' : 's'}`,
-        `${d.components.length} component${d.components.length === 1 ? '' : 's'}`,
-        d.sections && d.sections.length > 0 ? `${d.sections.length} repair section${d.sections.length === 1 ? '' : 's'}` : '',
+        t('obd.counts.nets', '{n, plural, one {# net} other {# nets}}', { n: d.nets.length }),
+        t('obd.counts.components', '{n, plural, one {# component} other {# components}}', { n: d.components.length }),
+        d.sections && d.sections.length > 0
+          ? t('obd.counts.repairSections', '{n, plural, one {# repair section} other {# repair sections}}', { n: d.sections.length })
+          : '',
       ].filter(Boolean).join(' · ')
-    : 'not fetched yet — click the board number';
+    : t('obd.counts.notFetchedYet', 'not fetched yet — click the board number');
 
   // Two lines: what is there, and where to get it. The readings and notes
   // themselves live in the board sidebar's Info tab.
@@ -62,7 +66,7 @@ export function ObdSection({ boardNumber }: { boardNumber: string }) {
                 className={`obd-card-chip ${isFetched ? 'fetched' : ''}`}
                 onClick={() => obd.fetchBoard(m.bpath)}
                 disabled={isFetching}
-                title={isFetched ? 'Update from openboarddata.org' : 'Fetch from openboarddata.org'}
+                title={isFetched ? t('obd.chip.update', 'Update from openboarddata.org') : t('obd.chip.fetch', 'Fetch from openboarddata.org')}
               >
                 <span translate="no">{leaf}</span>
                 <span>{isFetching ? ' …' : isFetched ? ' ↻' : ' ↓'}</span>
@@ -72,7 +76,7 @@ export function ObdSection({ boardNumber }: { boardNumber: string }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="obd-card-upstream"
-                title={`Open ${m.bpath} on openboarddata.org`}
+                title={t('obd.chip.openUpstream', 'Open {bpath} on openboarddata.org', { bpath: m.bpath })}
                 data-testid={`obd-upstream-${leaf}`}
               >
                 ↗
@@ -81,15 +85,15 @@ export function ObdSection({ boardNumber }: { boardNumber: string }) {
           );
         })}
         {stale && (
-          <span className="obd-card-stale" data-testid="obd-stale-warning" title="The OpenBoardData index is over 30 days old — re-sync it in Settings ▸ Library">
-            stale
+          <span className="obd-card-stale" data-testid="obd-stale-warning" title={t('obd.stale.hint', 'The OpenBoardData index is over 30 days old — re-sync it in Settings ▸ Library')}>
+            {t('obd.stale.badge', 'stale')}
           </span>
         )}
       </div>
       <div
         className="obd-card-counts"
         data-testid="obd-summary"
-        title={`${d?.header.comment ? `${d.header.comment}\n\n` : ''}Readings and repair notes are shown in the board's Info tab when it is open.`}
+        title={`${d?.header.comment ? `${d.header.comment}\n\n` : ''}${t('obd.summary.infoHint', "Readings and repair notes are shown in the board's Info tab when it is open.")}`}
       >
         {counts}
       </div>

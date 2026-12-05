@@ -11,21 +11,24 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { IconChevronDown } from '@tabler/icons-react';
 import { pdfNightStore, usePdfNight, type NightStyle } from '../store/pdf-night-store';
+import { msg, type MessageRef } from '../i18n';
+import { useT } from '../i18n/react';
 import './PdfFilterMenu.css';
 
-const STYLES: { style: NightStyle; label: string; hint: string }[] = [
-  { style: 'dark', label: 'Dark paper, keep colours', hint: 'Black background; red and blue lines stay red and blue, lighter' },
-  { style: 'invert', label: 'Invert colours', hint: 'Every colour flipped (red turns cyan)' },
-  { style: 'custom', label: 'Custom colours', hint: 'Choose the exact background and text colour' },
+const STYLES: { style: NightStyle; label: MessageRef; hint: MessageRef }[] = [
+  { style: 'dark', label: msg('pdfNight.style.dark.label', 'Dark paper, keep colours'), hint: msg('pdfNight.style.dark.hint', 'Black background; red and blue lines stay red and blue, lighter') },
+  { style: 'invert', label: msg('pdfNight.style.invert.label', 'Invert colours'), hint: msg('pdfNight.style.invert.hint', 'Every colour flipped (red turns cyan)') },
+  { style: 'custom', label: msg('pdfNight.style.custom.label', 'Custom colours'), hint: msg('pdfNight.style.custom.hint', 'Choose the exact background and text colour') },
 ];
 
-const STYLE_TITLE: Record<NightStyle, string> = {
-  dark: 'dark paper, colours kept',
-  invert: 'invert colours',
-  custom: 'custom colours',
+const STYLE_TITLE: Record<NightStyle, MessageRef> = {
+  dark: msg('pdfNight.styleTitle.dark', 'dark paper, colours kept'),
+  invert: msg('pdfNight.styleTitle.invert', 'invert colours'),
+  custom: msg('pdfNight.styleTitle.custom', 'custom colours'),
 };
 
 export function PdfNightMenu() {
+  const t = useT();
   const s = usePdfNight();
   const [open, setOpen] = useState(false);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -38,8 +41,8 @@ export function PdfNightMenu() {
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (menuRef.current?.contains(t) || btnRef.current?.contains(t)) return;
+      const target = e.target as Node;
+      if (menuRef.current?.contains(target) || btnRef.current?.contains(target)) return;
       close();
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
@@ -78,28 +81,28 @@ export function PdfNightMenu() {
         data-night-style={s.style}
         aria-haspopup="menu"
         aria-expanded={open}
-        title={s.on ? `PDF colours: ${STYLE_TITLE[s.style]}` : 'PDF colours'}
+        title={s.on ? t('pdfNight.button.titleOn', 'PDF colours: {style}', { style: t(STYLE_TITLE[s.style]) }) : t('pdfNight.button.titleOff', 'PDF colours')}
         onClick={e => { setDoc(e.currentTarget.ownerDocument); setOpen(v => !v); }}
       >
         <span aria-hidden="true">&#x25D0;</span>
         <IconChevronDown size={10} className="pdf-filter-caret" />
       </button>
       {open && createPortal(
-        <div ref={menuRef} className="quick-menu pdf-filter-menu pdf-night-menu" role="menu" aria-label="PDF colours" data-testid="pdf-night-menu">
-          <div className="quick-menu-header">PDF colours · all PDFs</div>
+        <div ref={menuRef} className="quick-menu pdf-filter-menu pdf-night-menu" role="menu" aria-label={t('pdfNight.menu.ariaLabel', 'PDF colours')} data-testid="pdf-night-menu">
+          <div className="quick-menu-header">{t('pdfNight.menu.header', 'PDF colours · all PDFs')}</div>
           <button type="button" role="menuitemradio" aria-checked={!s.on} data-testid="pdf-night-off"
                   onClick={() => { pdfNightStore.setOn(false); close(); }}>
             <span className="quick-menu-tick">{!s.on ? '✓' : ''}</span>
-            Off
+            {t('pdfNight.option.off', 'Off')}
           </button>
           {STYLES.map(({ style, label, hint }) => {
             const checked = s.on && s.style === style;
             return (
               <button key={style} type="button" role="menuitemradio" aria-checked={checked}
-                      data-testid={`pdf-night-${style}`} title={hint}
+                      data-testid={`pdf-night-${style}`} title={t(hint)}
                       onClick={() => pdfNightStore.setStyle(style)}>
                 <span className="quick-menu-tick">{checked ? '✓' : ''}</span>
-                {label}
+                {t(label)}
               </button>
             );
           })}
@@ -107,40 +110,40 @@ export function PdfNightMenu() {
             <label>
               <input type="color" data-testid="pdf-night-bg" value={s.bg}
                      onChange={e => { pdfNightStore.setColors({ bg: e.target.value }); pdfNightStore.setStyle('custom'); }} />
-              Background
+              {t('pdfNight.color.background', 'Background')}
             </label>
             <label>
               <input type="color" data-testid="pdf-night-fg" value={s.fg}
                      onChange={e => { pdfNightStore.setColors({ fg: e.target.value }); pdfNightStore.setStyle('custom'); }} />
-              Text and lines
+              {t('pdfNight.color.textAndLines', 'Text and lines')}
             </label>
           </div>
           <div className="quick-menu-sep" role="separator" />
-          <div className="quick-menu-header">Coloured text and lines</div>
+          <div className="quick-menu-header">{t('pdfNight.menu.colouredHeader', 'Coloured text and lines')}</div>
           <div className={`pdf-night-sliders${s.on ? '' : ' off'}`}>
-            <label title="0 % turns every coloured line into a shade of the text colour">
-              <span>Colour</span>
+            <label title={t('pdfNight.colour.hint', '0 % turns every coloured line into a shade of the text colour')}>
+              <span>{t('pdfNight.colour.label', 'Colour')}</span>
               <input type="range" min={0} max={200} step={5} value={s.colour} data-testid="pdf-night-colour"
                      onChange={e => pdfNightStore.setColour(Number(e.target.value))} />
-              <span className="pdf-night-val" translate="no">{s.colour === 0 ? 'Grey' : `${s.colour} %`}</span>
+              <span className="pdf-night-val" translate="no">{s.colour === 0 ? t('pdfNight.colour.valueGrey', 'Grey') : t('pdfNight.colour.valuePercent', '{n} %', { n: s.colour })}</span>
             </label>
-            <label title="Pulls pale lines toward the text colour so they stay readable on the new background">
-              <span>Contrast</span>
+            <label title={t('pdfNight.contrast.hint', 'Pulls pale lines toward the text colour so they stay readable on the new background')}>
+              <span>{t('pdfNight.contrast.label', 'Contrast')}</span>
               <input type="range" min={0} max={100} step={5} value={s.contrast} data-testid="pdf-night-contrast"
                      className={s.contrastAuto ? 'auto' : ''}
                      onChange={e => pdfNightStore.setContrast(Number(e.target.value))} />
               <button type="button" role="checkbox" aria-checked={s.contrastAuto}
                       className={`pdf-night-auto${s.contrastAuto ? ' on' : ''}`} data-testid="pdf-night-contrast-auto"
-                      title="Choose the contrast from the background and text colours"
+                      title={t('pdfNight.contrast.autoTitle', 'Choose the contrast from the background and text colours')}
                       onClick={() => pdfNightStore.setContrastAuto(!s.contrastAuto)}>
-                Auto
+                {t('pdfNight.contrast.autoLabel', 'Auto')}
               </button>
             </label>
           </div>
           <button type="button" role="menuitem" data-testid="pdf-night-reset"
                   onClick={() => pdfNightStore.resetColors()}>
             <span className="quick-menu-tick" />
-            Reset colours
+            {t('pdfNight.action.resetColours', 'Reset colours')}
           </button>
         </div>,
         doc.body,

@@ -24,6 +24,7 @@ import { InterfaceScaleSlider } from '../components/InterfaceScaleSlider';
 import { SidebarNavSwitch } from '../components/SidebarNavSwitch';
 import { LanguageSelect } from '../components/LanguageSelect';
 import { useT } from '../i18n/react';
+import type { MessageRef } from '../i18n';
 import type { MockupSectionId } from './SettingsMockup';
 import { shortcuts, formatShortcut, CATEGORY_LABELS, CATEGORY_ORDER } from '../store/keyboard-shortcuts';
 import { boardStore } from '../store/board-store';
@@ -2195,7 +2196,7 @@ export function SettingsPanel() {
           {shortcuts.filter(s => s.category === 'pdf').map(s => (
             <div key={s.id} className="shortcuts-row">
               <span className="shortcuts-label" title={t(s.description)}>{t(s.label)}</span>
-              <kbd className="shortcuts-key">{formatShortcut(s.id)}</kbd>
+              <kbd className="shortcuts-key">{formatShortcut(s.id, t)}</kbd>
             </div>
           ))}
         </div>
@@ -2245,7 +2246,7 @@ export function SettingsPanel() {
             {shortcuts.filter(s => s.category === cat && !s.hideInList).map(s => (
               <div key={s.id} className="shortcuts-row">
                 <span className="shortcuts-label" title={t(s.description)}>{t(s.label)}</span>
-                <kbd className="shortcuts-key">{formatShortcut(s.id)}</kbd>
+                <kbd className="shortcuts-key">{formatShortcut(s.id, t)}</kbd>
               </div>
             ))}
           </div>
@@ -2411,7 +2412,7 @@ interface TokenPickerBlockProps {
   /** Called when the user clicks "Reset". */
   onReset: () => void;
   /** Optional preset swatches. */
-  presets?: ReadonlyArray<{ hex: string; label: string }>;
+  presets?: ReadonlyArray<{ hex: string; label: MessageRef }>;
 }
 
 /** A single row block in the ThemeTab: title (with Reset button on the
@@ -2426,6 +2427,7 @@ function TokenPickerBlock({
   onReset,
   presets,
 }: TokenPickerBlockProps) {
+  const t = useT();
   const eff = effective.toLowerCase();
   return (
     <div>
@@ -2478,13 +2480,14 @@ function TokenPickerBlock({
         <div role="listbox" aria-label={`${title} presets`} style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '0 8px' }}>
           {presets.map((p) => {
             const active = p.hex.toLowerCase() === eff;
+            const label = t(p.label);
             return (
               <button
                 key={p.hex}
                 type="button"
                 onClick={() => onChange(p.hex)}
-                title={`${p.label} · ${p.hex.toUpperCase()}`}
-                aria-label={p.label}
+                title={`${label} · ${p.hex.toUpperCase()}`}
+                aria-label={label}
                 aria-pressed={active}
                 style={{
                   width: 22,

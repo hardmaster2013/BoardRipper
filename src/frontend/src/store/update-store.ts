@@ -1,4 +1,5 @@
 /** Reactive store for update checking — polls /api/update/status */
+import { t } from '../i18n';
 import { Emitter } from './emitter';
 import { log } from './log-store';
 import { isLiteBuild } from './build-mode';
@@ -255,8 +256,8 @@ class UpdateStore extends Emitter {
         return;
       }
     } catch {
-      log.update.error('Apply request failed');
-      this._progress.push({ time: new Date().toISOString(), message: 'Request failed', status: 'error' });
+      log.update.error(t('updateStore.log.applyFailed', 'Apply request failed'));
+      this._progress.push({ time: new Date().toISOString(), message: t('updateStore.progress.requestFailed', 'Request failed'), status: 'error' });
       this._updating = false;
       clearRestartFlag();
       this.notify();
@@ -301,8 +302,8 @@ class UpdateStore extends Emitter {
         return;
       }
     } catch {
-      log.update.error('Bundle upload failed');
-      this._progress.push({ time: new Date().toISOString(), message: 'Upload failed', status: 'error' });
+      log.update.error(t('updateStore.log.bundleUploadFailed', 'Bundle upload failed'));
+      this._progress.push({ time: new Date().toISOString(), message: t('updateStore.progress.uploadFailed', 'Upload failed'), status: 'error' });
       this._updating = false;
       clearRestartFlag();
       this.notify();
@@ -488,8 +489,7 @@ class UpdateStore extends Emitter {
           // the board store.
           const { boardStore } = await import('./board-store');
           boardStore.addToast(
-            `Update rolled back — still on ${fmtVersion(flag.fromVersion)}. The new version never answered its health check. ` +
-            `Details: update-orchestrator.log in the data folder, plus the container kept as "<name>-failed".`,
+            t('updateStore.rolledBack', 'Update rolled back — still on {version}. The new version never answered its health check. Details: update-orchestrator.log in the data folder, plus the container kept as "<name>-failed".', { version: fmtVersion(flag.fromVersion) }),
             'error', undefined, 15000,
           );
         }

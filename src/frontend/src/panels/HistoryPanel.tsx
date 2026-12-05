@@ -24,19 +24,21 @@ import { navHistoryStore } from '../store/nav-history-store';
 import { historyJumpTo, entryReachable } from '../store/nav-history-actions';
 import { NAV_CAUSES, type NavCause, type NavEntry } from '../store/nav-history';
 import { formatShortcut } from '../store/keyboard-shortcuts';
+import { msg, type MessageRef } from '../i18n';
+import { useT } from '../i18n/react';
 
-const LAYER_LABELS: Record<NavCause, string> = {
-  click: 'Clicks',
-  lookup: 'PDF lookups',
-  search: 'Searches',
-  view: 'Viewpoints',
+const LAYER_LABELS: Record<NavCause, MessageRef> = {
+  click: msg('history.layer.clicks', 'Clicks'),
+  lookup: msg('history.layer.lookups', 'PDF lookups'),
+  search: msg('history.layer.searches', 'Searches'),
+  view: msg('history.layer.viewpoints', 'Viewpoints'),
 };
 
-const LAYER_HINTS: Record<NavCause, string> = {
-  click: 'Parts, pins and nets picked on the board',
-  lookup: 'Jumps between a board and a PDF, or PDF to PDF',
-  search: 'Queries typed in a search field, with the result picked',
-  view: 'Regions and pages looked at with no selection (recorded only while on)',
+const LAYER_HINTS: Record<NavCause, MessageRef> = {
+  click: msg('history.layerHint.clicks', 'Parts, pins and nets picked on the board'),
+  lookup: msg('history.layerHint.lookups', 'Jumps between a board and a PDF, or PDF to PDF'),
+  search: msg('history.layerHint.searches', 'Queries typed in a search field, with the result picked'),
+  view: msg('history.layerHint.viewpoints', 'Regions and pages looked at with no selection (recorded only while on)'),
 };
 
 function CauseGlyph({ cause }: { cause: NavCause }) {
@@ -48,16 +50,16 @@ function CauseGlyph({ cause }: { cause: NavCause }) {
   }
 }
 
-export function ago(at: number, now: number): string {
+export function ago(at: number, now: number, t: ReturnType<typeof useT>): string {
   const s = Math.max(0, Math.floor((now - at) / 1000));
-  if (s < 5) return 'now';
-  if (s < 60) return `${s} s`;
+  if (s < 5) return t('history.time.now', 'now');
+  if (s < 60) return t('history.time.seconds', '{s} s', { s });
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return t('history.time.minutes', '{m} min', { m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h`;
+  if (h < 24) return t('history.time.hours', '{h} h', { h });
   const d = Math.floor(h / 24);
-  return d === 1 ? 'yesterday' : `${d} d`;
+  return d === 1 ? t('history.time.yesterday', 'yesterday') : t('history.time.days', '{d} d', { d });
 }
 
 /** The file an entry belongs to, for grouping and the "closed" note. */
@@ -66,20 +68,28 @@ function fileOf(e: NavEntry): string | null {
   return e.place.fileName;
 }
 
-function secondary(e: NavEntry): string {
+function secondary(e: NavEntry, t: ReturnType<typeof useT>): string {
   const bits: string[] = [];
-  if (e.revisit) bits.push('returned');
-  if (e.from) bits.push(`from ${e.from}`);
+  if (e.revisit) bits.push(t('history.entry.returned', 'returned'));
+  if (e.from) bits.push(t('history.entry.from', 'from {from}', { from: e.from }));
   if (e.query) {
-    if (e.query.results != null) bits.push(`${e.query.results} result${e.query.results === 1 ? '' : 's'}`);
-    bits.push({ board: 'Board search', global: 'Global search', pdf: 'PDF find', 'ribbon-parts': 'Find part', 'ribbon-nets': 'Find net' }[e.query.surface]);
+    if (e.query.results != null) bits.push(t('history.entry.results', '{n, plural, one {# result} other {# results}}', { n: e.query.results }));
+    const surfaceKey = {
+      board: t('history.surface.board', 'Board search'),
+      global: t('history.surface.global', 'Global search'),
+      pdf: t('history.surface.pdf', 'PDF find'),
+      'ribbon-parts': t('history.surface.ribbonParts', 'Find part'),
+      'ribbon-nets': t('history.surface.ribbonNets', 'Find net'),
+    }[e.query.surface];
+    bits.push(surfaceKey);
   }
-  if (e.follow) bits.push(`→ ${e.follow.fileName} p.${e.follow.page}`);
-  if (e.via === 'mcp') bits.push('by agent');
+  if (e.follow) bits.push(t('history.entry.follow', '→ {file} p.{page}', { file: e.follow.fileName, page: e.follow.page }));
+  if (e.via === 'mcp') bits.push(t('history.entry.byAgent', 'by agent'));
   return bits.join(' · ');
 }
 
 export function HistoryPanel() {
+  const t = useT();
   const { listed, currentId, layers, entries } = useNavHistory();
   const { activeTabId, tabs } = useBoardStore();
   const [scope, setScope] = useState<'all' | 'board'>('all');
@@ -93,11 +103,11 @@ export function HistoryPanel() {
   // Relative times re-render twice a minute while the panel has rows.
   useEffect(() => {
     if (listed.length === 0) return;
-    const t = setInterval(() => tick(n => n + 1), 30_000);
-    return () => clearInterval(t);
+    const intervalId = setInterval(() => tick(n => n + 1), 30_000);
+    return () => clearInterval(intervalId);
   }, [listed.length]);
 
-  const activeTab = tabs.find(t => t.id === activeTabId) ?? null;
+  const activeTab = tabs.find(tab => tab.id === activeTabId) ?? null;
   const activeFiles = useMemo(() => {
     const set = new Set<string>();
     if (activeTab) { set.add(activeTab.fileName); for (const p of activeTab.pdfFileNames) set.add(p); }
@@ -146,7 +156,7 @@ export function HistoryPanel() {
   return (
     <div className="hist-panel" data-testid="history-panel">
       <div className="hist-strip">
-        <div className="hist-layers" role="group" aria-label="History layers">
+        <div className="hist-layers" role="group" aria-label={t('history.layers.ariaLabel', 'History layers')}>
           {NAV_CAUSES.map(c => (
             <button
               key={c}
@@ -154,31 +164,31 @@ export function HistoryPanel() {
               className={`hist-chip${layers[c] ? ' on' : ''}`}
               data-history-layer={c}
               aria-pressed={layers[c]}
-              title={LAYER_HINTS[c]}
+              title={t(LAYER_HINTS[c])}
               onClick={() => navHistoryStore.setLayer(c, !layers[c])}
             >
               <CauseGlyph cause={c} />
-              <span>{LAYER_LABELS[c]}</span>
+              <span>{t(LAYER_LABELS[c])}</span>
               {counts[c] > 0 && <span className="hist-chip-n">{counts[c]}</span>}
             </button>
           ))}
         </div>
         <div className="hist-scope-row">
-          <div className="hist-scope" role="group" aria-label="Scope">
-            <button type="button" className={`hist-scope-btn${scope === 'all' ? ' on' : ''}`} aria-pressed={scope === 'all'} onClick={() => setScope('all')} data-testid="history-scope-all">Everything</button>
-            <button type="button" className={`hist-scope-btn${scope === 'board' ? ' on' : ''}`} aria-pressed={scope === 'board'} onClick={() => setScope('board')} disabled={!activeTab} data-testid="history-scope-board" title={activeTab ? `${activeTab.fileName} and its PDFs` : 'No board open'}>This board</button>
+          <div className="hist-scope" role="group" aria-label={t('history.scope.ariaLabel', 'Scope')}>
+            <button type="button" className={`hist-scope-btn${scope === 'all' ? ' on' : ''}`} aria-pressed={scope === 'all'} onClick={() => setScope('all')} data-testid="history-scope-all">{t('history.scope.all', 'Everything')}</button>
+            <button type="button" className={`hist-scope-btn${scope === 'board' ? ' on' : ''}`} aria-pressed={scope === 'board'} onClick={() => setScope('board')} disabled={!activeTab} data-testid="history-scope-board" title={activeTab ? t('history.scope.boardHint', '{file} and its PDFs', { file: activeTab.fileName }) : t('history.scope.noBoard', 'No board open')}>{t('history.scope.board', 'This board')}</button>
           </div>
-          <div className="hist-scope" role="group" aria-label="Kind" title="Lists boards, PDFs or both — the shortcuts still walk both">
-            <button type="button" className={`hist-scope-btn${kind === 'all' ? ' on' : ''}`} aria-pressed={kind === 'all'} onClick={() => setKind('all')} data-testid="history-kind-all">All</button>
-            <button type="button" className={`hist-scope-btn${kind === 'boards' ? ' on' : ''}`} aria-pressed={kind === 'boards'} onClick={() => setKind('boards')} data-testid="history-kind-boards"><IconCpu size={11} stroke={2} /> Boards</button>
-            <button type="button" className={`hist-scope-btn${kind === 'pdfs' ? ' on' : ''}`} aria-pressed={kind === 'pdfs'} onClick={() => setKind('pdfs')} data-testid="history-kind-pdfs"><IconFileTypePdf size={11} stroke={2} /> PDFs</button>
+          <div className="hist-scope" role="group" aria-label={t('history.kind.ariaLabel', 'Kind')} title={t('history.kind.hint', 'Lists boards, PDFs or both — the shortcuts still walk both')}>
+            <button type="button" className={`hist-scope-btn${kind === 'all' ? ' on' : ''}`} aria-pressed={kind === 'all'} onClick={() => setKind('all')} data-testid="history-kind-all">{t('history.kind.all', 'All')}</button>
+            <button type="button" className={`hist-scope-btn${kind === 'boards' ? ' on' : ''}`} aria-pressed={kind === 'boards'} onClick={() => setKind('boards')} data-testid="history-kind-boards"><IconCpu size={11} stroke={2} /> {t('history.kind.boards', 'Boards')}</button>
+            <button type="button" className={`hist-scope-btn${kind === 'pdfs' ? ' on' : ''}`} aria-pressed={kind === 'pdfs'} onClick={() => setKind('pdfs')} data-testid="history-kind-pdfs"><IconFileTypePdf size={11} stroke={2} /> {t('history.kind.pdfs', 'PDFs')}</button>
           </div>
         </div>
         {confirmClear && (
           <div className="wl-confirm" data-testid="history-confirm" role="alertdialog">
-            <span className="q">Clear the whole history?</span>
-            <button type="button" onClick={() => setConfirmClear(false)} data-testid="history-confirm-no">Cancel</button>
-            <button type="button" className="go" onClick={() => { navHistoryStore.clear(); setConfirmClear(false); }} data-testid="history-confirm-yes">Clear</button>
+            <span className="q">{t('history.confirm.question', 'Clear the whole history?')}</span>
+            <button type="button" onClick={() => setConfirmClear(false)} data-testid="history-confirm-no">{t('history.confirm.cancel', 'Cancel')}</button>
+            <button type="button" className="go" onClick={() => { navHistoryStore.clear(); setConfirmClear(false); }} data-testid="history-confirm-yes">{t('history.action.clear', 'Clear')}</button>
           </div>
         )}
       </div>
@@ -187,13 +197,13 @@ export function HistoryPanel() {
         {entries.length === 0 ? (
           <div className="panel-empty hist-empty">
             <IconHistory size={28} stroke={1.4} />
-            <div>Nothing visited yet.</div>
-            <small>Click a part, search, or look something up — then {formatShortcut('historyBack')} / {formatShortcut('historyForward')} walk back and forward through it.</small>
+            <div>{t('history.empty.title', 'Nothing visited yet.')}</div>
+            <small>{t('history.empty.hint', 'Click a part, search, or look something up — then {back} / {forward} walk back and forward through it.', { back: formatShortcut('historyBack', t), forward: formatShortcut('historyForward', t) })}</small>
           </div>
         ) : allOff ? (
-          <div className="panel-empty hist-empty"><div>Every layer is switched off.</div><small>Switch one on above to list it.</small></div>
+          <div className="panel-empty hist-empty"><div>{t('history.empty.allOff', 'Every layer is switched off.')}</div><small>{t('history.empty.allOffHint', 'Switch one on above to list it.')}</small></div>
         ) : rows.length === 0 ? (
-          <div className="panel-empty hist-empty"><div>{kind === 'pdfs' ? 'No PDF visits yet.' : kind === 'boards' ? 'No board visits yet.' : 'Nothing on this board yet.'}</div></div>
+          <div className="panel-empty hist-empty"><div>{kind === 'pdfs' ? t('history.empty.noPdfs', 'No PDF visits yet.') : kind === 'boards' ? t('history.empty.noBoards', 'No board visits yet.') : t('history.empty.noneOnBoard', 'Nothing on this board yet.')}</div></div>
         ) : rows.map(e => {
           const file = fileOf(e);
           const header = scope === 'all' && file !== lastFile ? file : null;
@@ -207,7 +217,7 @@ export function HistoryPanel() {
               {header !== null && (
                 <div className="hist-group">
                   {header?.toLowerCase().endsWith('.pdf') ? <IconFileTypePdf size={12} stroke={1.8} /> : <IconCpu size={12} stroke={1.8} />}
-                  <span>{header ?? 'Searches'}</span>
+                  <span>{header ?? t('history.layer.searches', 'Searches')}</span>
                 </div>
               )}
               <div
@@ -218,16 +228,18 @@ export function HistoryPanel() {
                 data-cause={e.cause}
                 role="button"
                 tabIndex={0}
-                title={reachable ? (isCurrent ? 'You are here' : `Jump here · ${e.label}`) : (e.place?.fileId != null ? `${file} is closed · click to open it from the library` : `${file} is closed`)}
+                title={reachable
+                  ? (isCurrent ? t('history.row.hereTitle', 'You are here') : t('history.row.jumpTitle', 'Jump here · {label}', { label: e.label }))
+                  : (e.place?.fileId != null ? t('history.row.closedOpenable', '{file} is closed · click to open it from the library', { file }) : t('history.row.closed', '{file} is closed', { file }))}
                 onClick={() => { if (!isCurrent || !reachable) historyJumpTo(e.id); }}
                 onKeyDown={ev => onRowKey(ev, e.id)}
               >
                 <span className={`hist-glyph hist-glyph-${e.cause}`}>{e.revisit ? <IconArrowBackUp size={14} stroke={1.8} /> : <CauseGlyph cause={e.cause} />}</span>
                 <span className="hist-main">
                   <span className="hist-label">{e.label || (file ?? '')}</span>
-                  {secondary(e) && <span className="hist-sub">{secondary(e)}</span>}
+                  {secondary(e, t) && <span className="hist-sub">{secondary(e, t)}</span>}
                 </span>
-                <span className="hist-time" title={new Date(e.at).toLocaleString()}>{ago(e.at, now)}</span>
+                <span className="hist-time" title={new Date(e.at).toLocaleString()}>{ago(e.at, now, t)}</span>
               </div>
             </div>
           );
@@ -236,8 +248,8 @@ export function HistoryPanel() {
 
       {entries.length > 0 && (
         <div className="hist-foot">
-          <span className="hist-foot-n">{`${entries.length} visit${entries.length === 1 ? '' : 's'}${cursorIndex >= 0 ? ` · at ${cursorIndex + 1}` : ''}`}</span>
-          <button type="button" className="hist-foot-btn" onClick={() => setConfirmClear(true)} data-testid="history-clear">Clear</button>
+          <span className="hist-foot-n">{t('history.footer.visits', '{n, plural, one {# visit} other {# visits}}', { n: entries.length })}{cursorIndex >= 0 ? t('history.footer.position', ' · at {pos}', { pos: cursorIndex + 1 }) : ''}</span>
+          <button type="button" className="hist-foot-btn" onClick={() => setConfirmClear(true)} data-testid="history-clear">{t('history.action.clear', 'Clear')}</button>
         </div>
       )}
     </div>

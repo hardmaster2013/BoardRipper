@@ -1,5 +1,22 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { log } from '../store/log-store';
+import { useT } from '../i18n/react';
+
+/** The crashed-app fallback — a function component so it can call `useT()`;
+ *  the boundary itself is a class and cannot use hooks. */
+function RootErrorFallback({ message, onReloadInterface }: { message: string; onReloadInterface: () => void }) {
+  const t = useT();
+  return (
+    <div className="panel-error-boundary root-error-boundary" data-testid="root-error-boundary">
+      <div className="panel-error-title">{t('rootError.title', 'BoardRipper hit an error')}</div>
+      <div className="panel-error-message">{message || t('rootError.fallbackMessage', 'An unexpected error occurred.')}</div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button className="panel-error-reset" onClick={onReloadInterface}>{t('rootError.reloadInterfaceButton', 'Reload interface')}</button>
+        <button className="panel-error-reset" onClick={() => window.location.reload()}>{t('rootError.reloadPageButton', 'Reload page')}</button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Last line of defence around the whole app. Panels have their own
@@ -25,14 +42,10 @@ export class RootErrorBoundary extends Component<{ children: ReactNode }, { erro
     const { error } = this.state;
     if (!error) return this.props.children;
     return (
-      <div className="panel-error-boundary root-error-boundary" data-testid="root-error-boundary">
-        <div className="panel-error-title">BoardRipper hit an error</div>
-        <div className="panel-error-message">{error.message || 'An unexpected error occurred.'}</div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button className="panel-error-reset" onClick={() => this.setState({ error: null })}>Reload interface</button>
-          <button className="panel-error-reset" onClick={() => window.location.reload()}>Reload page</button>
-        </div>
-      </div>
+      <RootErrorFallback
+        message={error.message}
+        onReloadInterface={() => this.setState({ error: null })}
+      />
     );
   }
 }

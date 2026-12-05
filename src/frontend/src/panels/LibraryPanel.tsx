@@ -20,6 +20,8 @@ import { fetchWithCloudRetry, readCloudError, formatCloudErrorToast } from '../s
 import { ObdSection } from '../components/ObdSection';
 import { showSidebarTab } from '../components/Sidebar.utils';
 import { FolderLibraryChip, FolderLibraryEmptyState } from '../components/FolderLibraryControls';
+import { useT } from '../i18n/react';
+import { msg, type MessageRef } from '../i18n';
 
 /** Persisted tree expansion state — survives tab switches and page reloads.
  *  Closing a parent keeps children's keys in the Set so re-opening restores them. */
@@ -99,15 +101,15 @@ function tailTruncate(s: string, max = 60) {
  *  auto-escapes — wrapping the marked segments in <b> elements. The only
  *  HTML that ever ends up in the DOM is the literal <b>; nothing the
  *  attacker controls. */
-function donorStatusLabel(s?: string): string {
+function donorStatusLabel(s: string | undefined, t: ReturnType<typeof useT>): string {
   switch (s) {
-    case 'indexed': return 'Indexed';
-    case 'indexing': return 'Indexing…';
-    case 'pending': return 'Pending';
-    case 'failed': return 'Failed';
-    case 'empty': return 'No text';
-    case 'duplicate': return 'Duplicate';
-    default: return 'Unknown';
+    case 'indexed': return t('library.donor.status.indexed', 'Indexed');
+    case 'indexing': return t('library.donor.status.indexing', 'Indexing…');
+    case 'pending': return t('library.donor.status.pending', 'Pending');
+    case 'failed': return t('library.donor.status.failed', 'Failed');
+    case 'empty': return t('library.donor.status.empty', 'No text');
+    case 'duplicate': return t('library.donor.status.duplicate', 'Duplicate');
+    default: return t('library.donor.status.unknown', 'Unknown');
   }
 }
 
@@ -139,15 +141,16 @@ function PdfSearchStatus({ outcome, shown, indexState, indexReason, onRetry }: {
   indexReason: string;
   onRetry: () => void;
 }) {
+  const t = useT();
   if (outcome?.kind === 'failed' && outcome.code !== 'cancelled') {
     const text = outcome.code === 'too_short'
-      ? 'Search terms need at least 2 letters or digits.'
-      : `Search failed: ${outcome.reason}.`;
+      ? t('library.search.pdf.tooShort', 'Search terms need at least 2 letters or digits.')
+      : t('library.search.pdf.failed', 'Search failed: {reason}.', { reason: outcome.reason });
     return (
       <div className="library-search-results-header library-pdf-search-status" data-testid="pdf-search-failed">
         <span>{text}</span>
         {outcome.code !== 'too_short' && outcome.code !== 'no_index' && outcome.code !== 'no_server' && (
-          <button className="library-search-btn" onClick={onRetry}>Retry</button>
+          <button className="library-search-btn" onClick={onRetry}>{t('library.search.pdf.retry', 'Retry')}</button>
         )}
       </div>
     );
@@ -156,10 +159,10 @@ function PdfSearchStatus({ outcome, shown, indexState, indexReason, onRetry }: {
     const parts: string[] = [];
     if (outcome.partial) {
       parts.push(outcome.reason === 'time'
-        ? `Showing what was found in 10 s (${shown} files) — add a word to narrow the search.`
-        : `Showing the first ${shown} files — add a word to narrow the search.`);
+        ? t('library.search.pdf.partialTime', 'Showing what was found in 10 s ({shown} files) — add a word to narrow the search.', { shown })
+        : t('library.search.pdf.partialCount', 'Showing the first {shown} files — add a word to narrow the search.', { shown }));
     }
-    if (outcome.ignored.length > 0) parts.push(`Ignored (too short): ${outcome.ignored.join(' ')}`);
+    if (outcome.ignored.length > 0) parts.push(t('library.search.pdf.ignored', 'Ignored (too short): {words}', { words: outcome.ignored.join(' ') }));
     return (
       <div className="library-search-results-header library-pdf-search-status" data-testid="pdf-search-partial">
         {parts.map((p) => <span key={p}>{p}</span>)}
@@ -169,7 +172,7 @@ function PdfSearchStatus({ outcome, shown, indexState, indexReason, onRetry }: {
   if (indexState === 'unavailable') {
     return (
       <div className="library-search-results-header library-pdf-search-status" data-testid="pdf-index-unavailable">
-        <span>PDF text search is not available: {indexReason}.</span>
+        <span>{t('library.search.pdf.unavailable', 'PDF text search is not available: {reason}.', { reason: indexReason })}</span>
       </div>
     );
   }
@@ -202,6 +205,7 @@ export function fmtIndexEta(p: { running: boolean; total: number; done: number; 
 const SOURCE_MENU_MS = 4000;
 
 export function LibraryPanel() {
+  const t = useT();
   const {
     files, folderTree, folderTreeLoading, scanStatus, viewMode, selectedFileId,
     selectedFileDetail, loadStatus, loadError,
@@ -450,8 +454,8 @@ export function LibraryPanel() {
     if (viewMode !== 'bench') return;
     const pending = donorList.some(d => d.index_status === 'pending' || d.index_status === 'indexing');
     if (!pending) return;
-    const t = setInterval(refreshDonorList, 2000);
-    return () => clearInterval(t);
+    const timer = setInterval(refreshDonorList, 2000);
+    return () => clearInterval(timer);
   }, [viewMode, donorList, refreshDonorList]);
 
   // Pick up a pending PDF search set by ContextMenu "Search in donors/PDFs".
@@ -494,8 +498,8 @@ export function LibraryPanel() {
       `${f.path} ${f.filename} ${f.board_number ?? ''} ${f.model ?? ''} ${f.manufacturer ?? ''} ${f.board_manufacturer ?? ''} ${f.extension ?? ''} ${f.file_type ?? ''}`.toLowerCase(),
     );
     return searchFilter.split(/\s+/).every((tok) => {
-      const t = norm(tok);
-      return !t || hay.includes(t);
+      const normTok = norm(tok);
+      return !normTok || hay.includes(normTok);
     });
   }, [searchFilter]);
 
@@ -767,7 +771,7 @@ export function LibraryPanel() {
     try {
       const res = await pdfIndexClient.indexFolder(folderPath);
       if (res.status === 409) {
-        if (confirm('An index is already running. Stop it and index this folder instead?')) {
+        if (confirm(t('library.index.confirmStop', 'An index is already running. Stop it and index this folder instead?'))) {
           await pdfIndexClient.stop();
           await new Promise(r => setTimeout(r, 600));
           await pdfIndexClient.indexFolder(folderPath);
@@ -781,7 +785,7 @@ export function LibraryPanel() {
     } finally {
       indexInFlightRef.current = false;
     }
-  }, []);
+  }, [t]);
 
   const scanning = scanStatus?.running ?? false;
   const { boardCount, pdfCount } = useMemo(() => {
@@ -805,11 +809,11 @@ export function LibraryPanel() {
     ? Math.min(100, Math.round((libraryLoad.done / libraryLoad.total) * 100))
     : 0;
   const loadStripLabel =
-    libraryLoad.phase === 'connecting' ? 'Connecting'
-    : libraryLoad.phase === 'cache' ? 'Restoring cache'
-    : libraryLoad.phase === 'streaming' ? 'Streaming database from server'
-    : libraryLoad.phase === 'finalizing' ? 'Indexing'
-    : libraryLoad.phase === 'error' ? 'Load failed'
+    libraryLoad.phase === 'connecting' ? t('library.load.connecting', 'Connecting')
+    : libraryLoad.phase === 'cache' ? t('library.load.restoringCache', 'Restoring cache')
+    : libraryLoad.phase === 'streaming' ? t('library.load.streaming', 'Streaming database from server')
+    : libraryLoad.phase === 'finalizing' ? t('library.load.indexing', 'Indexing')
+    : libraryLoad.phase === 'error' ? t('library.load.failed', 'Load failed')
     : '';
   const loadStrip = showLoadStrip && (
     <div className={`library-loadstrip ${libraryLoad.phase}`} role="status" aria-live="polite">
@@ -826,7 +830,7 @@ export function LibraryPanel() {
             {libraryLoad.done.toLocaleString()} / {libraryLoad.total.toLocaleString()} ({loadStripPct}%)
           </span>
         ) : libraryLoad.done > 0 ? (
-          <span className="library-loadstrip-counter">{libraryLoad.done.toLocaleString()} files</span>
+          <span className="library-loadstrip-counter">{t('library.load.filesCount', '{count} files', { count: libraryLoad.done.toLocaleString() })}</span>
         ) : null}
         {libraryLoad.note && (
           <span className="library-loadstrip-note">{libraryLoad.note}</span>
@@ -838,7 +842,7 @@ export function LibraryPanel() {
             onClick={() => { void databankStore.fetchFiles(); }}
             title={libraryLoad.error}
           >
-            Retry
+            {t('library.load.retry', 'Retry')}
           </button>
         )}
       </div>
@@ -872,17 +876,17 @@ export function LibraryPanel() {
         />
       </div>
       <div className="library-loadstrip-text">
-        <span className="library-loadstrip-phase">Library load incomplete</span>
+        <span className="library-loadstrip-phase">{t('library.load.incomplete', 'Library load incomplete')}</span>
         <span className="library-loadstrip-counter">
           {loadedTotal.toLocaleString()} / {expectedTotal.toLocaleString()} ({incompleteFillPct}%)
         </span>
-        <span className="library-loadstrip-note">stream stopped early</span>
+        <span className="library-loadstrip-note">{t('library.load.streamStoppedEarly', 'stream stopped early')}</span>
         <button
           className="library-scan-btn"
           style={{ marginLeft: 8, padding: '0 6px', fontSize: 10 }}
           onClick={() => { void databankStore.fetchFiles({ force: true }); }}
         >
-          Reload
+          {t('library.load.reload', 'Reload')}
         </button>
       </div>
     </div>
@@ -899,14 +903,23 @@ export function LibraryPanel() {
     || isIncomplete;
   const statusExpanded = opPending || statusOpen;
   const summaryText = scanning
-    ? `Indexing ${scanStatus && scanStatus.total > 0 ? `${scanStatus.scanned}/${scanStatus.total}` : ''}${scanStatus?.phase ? ` — ${scanStatus.phase}` : '…'}`
+    ? t('library.status.indexing', 'Indexing {progress}{phaseSuffix}', {
+        progress: scanStatus && scanStatus.total > 0 ? `${scanStatus.scanned}/${scanStatus.total}` : '',
+        phaseSuffix: scanStatus?.phase ? ` — ${scanStatus.phase}` : '…',
+      })
     : dedupProgress?.running
-      ? `Finding duplicates ${dedupProgress.total > 0 ? `${dedupProgress.done}/${dedupProgress.total}` : ''}`
+      ? t('library.status.findingDuplicates', 'Finding duplicates {progress}', {
+          progress: dedupProgress.total > 0 ? `${dedupProgress.done}/${dedupProgress.total}` : '',
+        })
       : pdfIndexProgress?.running
         ? (pdfIndexProgress.total === 0 && pdfIndexProgress.done === 0
-          ? 'Indexing PDFs — counting files…'
-          : `Indexing PDFs ${pdfIndexProgress.done}/${pdfIndexProgress.total}`)
-        : `${boardCount} boards · ${pdfCount} PDFs${pdfIndexStats ? ` · ${pdfIndexStats.indexed} indexed` : ''}`;
+          ? t('library.status.indexingPdfsCounting', 'Indexing PDFs — counting files…')
+          : t('library.status.indexingPdfs', 'Indexing PDFs {done}/{total}', { done: pdfIndexProgress.done, total: pdfIndexProgress.total }))
+        : t('library.status.summary', '{boards} boards · {pdfs} PDFs{indexedSuffix}', {
+            boards: boardCount,
+            pdfs: pdfCount,
+            indexedSuffix: pdfIndexStats ? t('library.status.indexedSuffix', ' · {indexed} indexed', { indexed: pdfIndexStats.indexed }) : '',
+          });
   const statsBar = (
     <div className={`library-statsbar ${statusExpanded ? 'expanded' : 'collapsed'}`}>
       {statusExpanded && loadStrip}
@@ -918,7 +931,7 @@ export function LibraryPanel() {
           onClick={() => { if (!opPending) setStatusOpen(o => !o); }}
           disabled={opPending}
           aria-expanded={statusExpanded}
-          title={opPending ? undefined : (statusOpen ? 'Hide details' : 'Show details')}
+          title={opPending ? undefined : (statusOpen ? t('library.statsbar.hideDetails', 'Hide details') : t('library.statsbar.showDetails', 'Show details'))}
         >
           {!opPending && (
             <IconChevronDown size={13} className={`library-statsbar-caret ${statusOpen ? 'open' : ''}`} />
@@ -932,9 +945,9 @@ export function LibraryPanel() {
             style={{ padding: '0 5px', fontSize: 10 }}
             onClick={failedListLoading ? undefined : showFailedList}
             disabled={failedListLoading}
-            title="Show failed PDF files"
+            title={t('library.statsbar.showFailed', 'Show failed PDF files')}
           >
-            {failedListLoading ? '…' : `${pdfIndexStats.failed} failed`}
+            {failedListLoading ? '…' : t('library.statsbar.failedCount', '{count} failed', { count: pdfIndexStats.failed })}
           </button>
         )}
         <div className="library-statsbar-actions">
@@ -942,7 +955,7 @@ export function LibraryPanel() {
             <button
               className="library-scan-btn library-scan-icon"
               onClick={() => treeCollapseAllRef.current?.()}
-              title="Collapse all open folders in the current view"
+              title={t('library.statsbar.collapseAll', 'Collapse all open folders in the current view')}
             >
               <IconChevronsUp size={14} />
             </button>
@@ -950,7 +963,7 @@ export function LibraryPanel() {
           <button
             className="library-scan-btn library-scan-icon"
             onClick={() => showSidebarTab('settings')}
-            title="Open Library settings (scan, index, …)"
+            title={t('library.statsbar.openSettings', 'Open Library settings (scan, index, …)')}
           >
             <IconSettings size={14} />
           </button>
@@ -968,17 +981,23 @@ export function LibraryPanel() {
             <>
               {scanStatus && scanStatus.duration_ms > 0 && (
                 <div className="library-scan-result">
-                  {`Last scan: +${scanStatus.added} -${scanStatus.deleted} ~${scanStatus.updated} (${scanStatus.scanned}/${scanStatus.total}, ${scanStatus.duration_ms}ms)`}
+                  {t('library.statsbar.lastScan', 'Last scan: +{added} -{deleted} ~{updated} ({scanned}/{total}, {ms}ms)', {
+                    added: scanStatus.added, deleted: scanStatus.deleted, updated: scanStatus.updated,
+                    scanned: scanStatus.scanned, total: scanStatus.total, ms: scanStatus.duration_ms,
+                  })}
                 </div>
               )}
               {pdfIndexProgress?.running && (
                 <div className="library-indexing">
                   {pdfIndexProgress.total === 0 && pdfIndexProgress.done === 0
-                    ? 'Indexing — counting files…'
-                    : `Indexing ${pdfIndexProgress.done}/${pdfIndexProgress.total}`
-                      + (pdfIndexProgress.workers > 0 ? ` · ${pdfIndexProgress.active_workers}/${pdfIndexProgress.workers} threads` : '')
-                      + (pdfIndexProgress.errors > 0 ? ` (${pdfIndexProgress.errors} err)` : '')
-                      + (fmtIndexEta(pdfIndexProgress) ? ` · ${fmtIndexEta(pdfIndexProgress)}` : '')}
+                    ? t('library.statsbar.indexingCounting', 'Indexing — counting files…')
+                    : t('library.statsbar.indexingDetail', 'Indexing {done}/{total}{threadsSuffix}{errorsSuffix}{etaSuffix}', {
+                        done: pdfIndexProgress.done,
+                        total: pdfIndexProgress.total,
+                        threadsSuffix: pdfIndexProgress.workers > 0 ? t('library.statsbar.threadsSuffix', ' · {active}/{workers} threads', { active: pdfIndexProgress.active_workers, workers: pdfIndexProgress.workers }) : '',
+                        errorsSuffix: pdfIndexProgress.errors > 0 ? t('library.statsbar.errorsSuffix', ' ({errors} err)', { errors: pdfIndexProgress.errors }) : '',
+                        etaSuffix: fmtIndexEta(pdfIndexProgress) ? ` · ${fmtIndexEta(pdfIndexProgress)}` : '',
+                      })}
                 </div>
               )}
               {pdfIndexProgress?.running && pdfIndexProgress.current_file && (
@@ -988,13 +1007,16 @@ export function LibraryPanel() {
               )}
               {dedupProgress?.running && (
                 <div className="library-indexing">
-                  Finding duplicates {dedupProgress.done}/{dedupProgress.total}
-                  {dedupProgress.errors > 0 ? ` (${dedupProgress.errors} err)` : ''}
+                  {t('library.statsbar.findingDuplicatesDetail', 'Finding duplicates {done}/{total}{errorsSuffix}', {
+                    done: dedupProgress.done,
+                    total: dedupProgress.total,
+                    errorsSuffix: dedupProgress.errors > 0 ? t('library.statsbar.errorsSuffix', ' ({errors} err)', { errors: dedupProgress.errors }) : '',
+                  })}
                 </div>
               )}
               {!pdfIndexProgress?.running && pdfIndexStats && (
                 <div className="library-scan-result">
-                  {pdfIndexStats.indexed} indexed · {pdfIndexStats.pages} pages
+                  {t('library.statsbar.indexedPages', '{indexed} indexed · {pages} pages', { indexed: pdfIndexStats.indexed, pages: pdfIndexStats.pages })}
                 </div>
               )}
             </>
@@ -1023,7 +1045,7 @@ export function LibraryPanel() {
         onClick={() => { databankStore.setBrowseMode('database'); closeSourceMenu(); }}
       >
         <IconDatabase size={14} />
-        <span>Database</span>
+        <span>{t('library.source.database', 'Database')}</span>
         {browseMode === 'database' && <IconCheck size={13} className="library-source-check" />}
       </button>
       <button
@@ -1034,7 +1056,7 @@ export function LibraryPanel() {
         onClick={() => { databankStore.setBrowseMode('live'); closeSourceMenu(); }}
       >
         <IconDeviceDesktop size={14} />
-        <span>Live filesystem</span>
+        <span>{t('library.source.liveFilesystem', 'Live filesystem')}</span>
         {browseMode === 'live' && <IconCheck size={13} className="library-source-check" />}
       </button>
     </div>
@@ -1057,7 +1079,7 @@ export function LibraryPanel() {
         onClick={() => { handleSetViewMode('search'); closePdfMenu(); }}
       >
         <IconFileText size={14} />
-        <span>PDF search</span>
+        <span>{t('library.source.pdfSearch', 'PDF search')}</span>
         {viewMode === 'search' && <IconCheck size={13} className="library-source-check" />}
       </button>
       <button
@@ -1068,7 +1090,7 @@ export function LibraryPanel() {
         onClick={() => { handleSetViewMode('bench'); closePdfMenu(); }}
       >
         <IconStack2 size={14} />
-        <span>Donor boards</span>
+        <span>{t('library.source.donorBoards', 'Donor boards')}</span>
         {viewMode === 'bench' && <IconCheck size={13} className="library-source-check" />}
       </button>
     </div>
@@ -1077,24 +1099,24 @@ export function LibraryPanel() {
   const failedModal = failedList !== null && (
     <div className="library-modal-backdrop" onClick={() => setFailedList(null)}>
       <div className="library-modal library-modal-wide" onClick={e => e.stopPropagation()}>
-        <div className="library-modal-title">PDF indexing failures ({failedList.length})</div>
+        <div className="library-modal-title">{t('library.failedModal.title', 'PDF indexing failures ({count})', { count: failedList.length })}</div>
         {failedList.length === 0 ? (
-          <div className="library-modal-filename">No failed files.</div>
+          <div className="library-modal-filename">{t('library.failedModal.none', 'No failed files.')}</div>
         ) : (
           <div style={{ maxHeight: 420, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
             {failedList.map(f => (
               <div key={f.file_id} className="library-failed-row">
-                <div className="library-failed-filename" title={f.filename || `ID ${f.file_id}`}>
-                  {f.filename || `(deleted file — id ${f.file_id})`}
+                <div className="library-failed-filename" title={f.filename || t('library.failedModal.deletedFile', 'ID {id}', { id: f.file_id })}>
+                  {f.filename || t('library.failedModal.deletedFileLabel', '(deleted file — id {id})', { id: f.file_id })}
                 </div>
                 {f.path && (
                   <div className="library-failed-path" title={f.path}>{f.path}</div>
                 )}
                 <div className="library-failed-error">
-                  {f.error || '(no error message returned by the indexer — likely a worker crash; check container logs for a panic / SIGSEGV around this file)'}
+                  {f.error || t('library.failedModal.noErrorMessage', '(no error message returned by the indexer — likely a worker crash; check container logs for a panic / SIGSEGV around this file)')}
                 </div>
                 {(f.attempts ?? 0) >= 3 && (
-                  <div className="library-failed-path">Tried {f.attempts} times — no longer retried automatically.</div>
+                  <div className="library-failed-path">{t('library.failedModal.triedTimes', 'Tried {attempts} times — no longer retried automatically.', { attempts: f.attempts })}</div>
                 )}
               </div>
             ))}
@@ -1106,12 +1128,12 @@ export function LibraryPanel() {
               className="library-scan-btn"
               onClick={handleRetryFailed}
               disabled={retrying}
-              title="Reset only the failed rows back to pending and re-run the indexer — already-indexed files are NOT touched"
+              title={t('library.failedModal.retryHint', 'Reset only the failed rows back to pending and re-run the indexer — already-indexed files are NOT touched')}
             >
-              {retrying ? 'Retrying…' : `Retry ${failedList.length} failed (does not re-index the rest)`}
+              {retrying ? t('library.failedModal.retrying', 'Retrying…') : t('library.failedModal.retryButton', 'Retry {count} failed (does not re-index the rest)', { count: failedList.length })}
             </button>
           )}
-          <button className="library-scan-btn" onClick={() => setFailedList(null)}>Close</button>
+          <button className="library-scan-btn" onClick={() => setFailedList(null)}>{t('library.failedModal.close', 'Close')}</button>
         </div>
       </div>
     </div>
@@ -1129,32 +1151,32 @@ export function LibraryPanel() {
             className={`library-tab icon-tab ${viewMode === 'history' ? 'active' : ''}`}
             data-library-tab="history"
             onClick={() => handleSetViewMode('history')}
-            data-title="Recently opened"
-            aria-label="Recently opened"
+            data-title={t('library.tab.recentlyOpened', 'Recently opened')}
+            aria-label={t('library.tab.recentlyOpened', 'Recently opened')}
           >
             <IconHistory size={14} />
-            {viewMode === 'history' && <span className="icon-tab-caption">Recent</span>}
+            {viewMode === 'history' && <span className="icon-tab-caption">{t('library.tab.recent', 'Recent')}</span>}
           </button>
           <button
             className={`library-tab icon-tab ${viewMode === 'metadata' ? 'active' : ''}`}
             data-library-tab="metadata"
             onClick={() => handleSetViewMode('metadata')}
-            data-title="Board #"
-            aria-label="Board #"
+            data-title={t('library.tab.boardNumber', 'Board #')}
+            aria-label={t('library.tab.boardNumber', 'Board #')}
           >
             <IconHash size={14} />
-            {viewMode === 'metadata' && <span className="icon-tab-caption">Board #</span>}
+            {viewMode === 'metadata' && <span className="icon-tab-caption">{t('library.tab.boardNumber', 'Board #')}</span>}
           </button>
           <div className="library-tab-folder-wrap" ref={sourceMenuWrapRef}>
             <button
               className={`library-tab icon-tab ${viewMode === 'folders' ? 'active' : ''}`}
               data-library-tab="folders"
               onClick={() => handleSetViewMode('folders')}
-              data-title="Browse folders"
-              aria-label="Browse folders"
+              data-title={t('library.tab.browseFolders', 'Browse folders')}
+              aria-label={t('library.tab.browseFolders', 'Browse folders')}
             >
               <IconFolder size={14} />
-              {viewMode === 'folders' && <span className="icon-tab-caption">Folders</span>}
+              {viewMode === 'folders' && <span className="icon-tab-caption">{t('library.tab.folders', 'Folders')}</span>}
             </button>
             {sourceMenuOpen && viewMode === 'folders' && folderSourceMenu}
           </div>
@@ -1178,7 +1200,7 @@ export function LibraryPanel() {
                 setPdfMenuOpen(true);
                 armPdfMenuTimeout();
               }}
-              data-title="PDF text search · Donor boards"
+              data-title={t('library.tab.pdfSearchDonor', 'PDF text search · Donor boards')}
               aria-label="PDF"
             >
               <IconFileText size={14} />
@@ -1195,7 +1217,7 @@ export function LibraryPanel() {
           <input
             ref={filterInputRef}
             type="text"
-            placeholder="Filter files..."
+            placeholder={t('library.search.filterPlaceholder', 'Filter files...')}
             className="library-search-input"
             value={localSearch}
             onChange={(e) => {
@@ -1208,7 +1230,7 @@ export function LibraryPanel() {
               onClick={() => {
                 setLocalSearch('');
               }}
-              title="Clear search"
+              title={t('library.search.clear', 'Clear search')}
             >
               x
             </button>
@@ -1223,7 +1245,7 @@ export function LibraryPanel() {
             className="library-folder-btn"
             onClick={() => databankStore.selectLibraryFolder()}
           >
-            {libraryPath ? 'Change Folder' : 'Set Library Folder'}
+            {libraryPath ? t('library.folder.change', 'Change Folder') : t('library.folder.set', 'Set Library Folder')}
           </button>
           {libraryPath && (
             <span className="library-folder-path" title={libraryPath}>
@@ -1239,12 +1261,12 @@ export function LibraryPanel() {
           store's reconnect timer; the button skips its current wait. */}
       {!isElectron() && backendState === 'down' && (
         <div className="library-backend-warn" role="status">
-          <span>Backend unreachable — is the BoardRipper server running? Retrying every {backendRetryDelaySec} s.</span>
+          <span>{t('library.backend.unreachable', 'Backend unreachable — is the BoardRipper server running? Retrying every {sec} s.', { sec: backendRetryDelaySec })}</span>
           <button
             className="library-backend-retry"
             onClick={() => { void databankStore.retryBackendNow(); }}
           >
-            Retry now
+            {t('library.backend.retryNow', 'Retry now')}
           </button>
         </div>
       )}
@@ -1253,10 +1275,10 @@ export function LibraryPanel() {
       <div className="library-content">
         {viewMode === 'bench' ? (
           <div className="library-bench">
-            <div className="library-bench-header">Donor boards ({donorList.length})</div>
+            <div className="library-bench-header">{t('library.bench.title', 'Donor boards ({count})', { count: donorList.length })}</div>
             <div className="library-donor-list">
               {donorList.length === 0
-                ? <div className="library-empty">No donor boards yet. Mark a PDF as a donor from its details to add it here.</div>
+                ? <div className="library-empty">{t('library.bench.empty', 'No donor boards yet. Mark a PDF as a donor from its details to add it here.')}</div>
                 : donorList.map(d => (
                     <div
                       key={d.file_id}
@@ -1264,7 +1286,7 @@ export function LibraryPanel() {
                       data-testid="donor-row"
                       role="button"
                       tabIndex={0}
-                      title="Click to show its linked board · double-click to open the PDF"
+                      title={t('library.bench.rowHint', 'Click to show its linked board · double-click to open the PDF')}
                       onClick={() => handleSelectResult(d.file_id)}
                       onDoubleClick={() => handleOpenDonor(d)}
                       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleOpenDonor(d); } }}
@@ -1274,11 +1296,11 @@ export function LibraryPanel() {
                         className={`library-donor-status status-${d.index_status ?? 'unknown'}`}
                         data-testid="donor-status"
                       >
-                        {donorStatusLabel(d.index_status)}
+                        {donorStatusLabel(d.index_status, t)}
                       </span>
                       <button
                         className="library-donor-remove"
-                        title="Remove from donor list"
+                        title={t('library.bench.remove', 'Remove from donor list')}
                         onClick={async (e) => { e.stopPropagation(); await databankStore.removeDonor(d.file_id); refreshDonorList(); }}
                       >×</button>
                     </div>
@@ -1289,12 +1311,12 @@ export function LibraryPanel() {
                 className="library-bench-btn"
                 data-testid="donor-export-link"
                 href="/api/databank/donors/export"
-                title="Download the donor list as a JSON backup"
+                title={t('library.bench.exportHint', 'Download the donor list as a JSON backup')}
               >
-                Export
+                {t('library.bench.export', 'Export')}
               </a>
-              <label className="library-bench-btn" title="Import a donor backup JSON">
-                Import
+              <label className="library-bench-btn" title={t('library.bench.importHint', 'Import a donor backup JSON')}>
+                {t('library.bench.import', 'Import')}
                 <input
                   type="file"
                   accept="application/json,.json"
@@ -1324,9 +1346,9 @@ export function LibraryPanel() {
                     setDonorBackups(await databankStore.listDonorBackups());
                     refreshDonorList();
                   }}
-                  title={`Restore ${donorBackups[0].count} donor(s) from the latest backup`}
+                  title={t('library.bench.restoreHint', 'Restore {count} donor(s) from the latest backup', { count: donorBackups[0].count })}
                 >
-                  Restore ({donorBackups[0].count})
+                  {t('library.bench.restore', 'Restore ({count})', { count: donorBackups[0].count })}
                 </button>
               )}
             </div>
@@ -1337,31 +1359,31 @@ export function LibraryPanel() {
               <input
                 ref={pdfSearchInputRef}
                 className="library-search-input"
-                placeholder="Search PDF text (e.g. 10UF 25V)…"
+                placeholder={t('library.pdfSearch.placeholder', 'Search PDF text (e.g. 10UF 25V)…')}
                 value={pdfQuery}
                 onChange={e => setPdfQuery(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') runPdfSearch(); }}
               />
-              <label className="library-pdf-search-toggle" title="Restrict search to donor PDFs only">
+              <label className="library-pdf-search-toggle" title={t('library.pdfSearch.donorsOnlyHint', 'Restrict search to donor PDFs only')}>
                 <input
                   type="checkbox"
                   checked={pdfScope === 'donor'}
                   onChange={e => setPdfScope(e.target.checked ? 'donor' : 'all')}
                 />
-                Donors only
+                {t('library.pdfSearch.donorsOnly', 'Donors only')}
               </label>
               <button
                 className="library-search-btn"
                 data-testid="pdf-search-btn"
                 onClick={() => (pdfSearching ? cancelPdfSearch() : runPdfSearch())}
               >
-                {pdfSearching ? 'Cancel' : 'Search'}
+                {pdfSearching ? t('library.pdfSearch.cancel', 'Cancel') : t('library.pdfSearch.search', 'Search')}
               </button>
               {pdfResults.length > 0 && (
                 <button
                   className="library-search-clear"
                   onClick={() => { setPdfResults([]); setPdfQuery(''); setPdfOutcome(null); }}
-                  title="Clear"
+                  title={t('library.pdfSearch.clear', 'Clear')}
                 >x</button>
               )}
             </div>
@@ -1375,7 +1397,7 @@ export function LibraryPanel() {
             <>
               {donorResults.length > 0 && (
                 <details className="library-donor-spoiler" open>
-                  <summary>Donors ({donorResults.length})</summary>
+                  <summary>{t('library.pdfSearch.donorsGroup', 'Donors ({count})', { count: donorResults.length })}</summary>
                   <SearchResultsView
                     results={donorResults}
                     selectedFileId={selectedFileId}
@@ -1396,28 +1418,28 @@ export function LibraryPanel() {
               )}
               {pdfResults.length === 0 && pdfSearching && (
                 <div className="library-search-results-header">
-                  Searching… <span className="library-search-spinner" aria-hidden />
+                  {t('library.pdfSearch.searching', 'Searching…')} <span className="library-search-spinner" aria-hidden />
                 </div>
               )}
               {pdfResults.length === 0 && !pdfSearching && pdfOutcome?.kind === 'done' && (
                 <div className="library-empty" data-testid="pdf-search-empty">
-                  <span>No results for </span><span translate="no">"{pdfQuery}"</span>
+                  <span>{t('library.pdfSearch.noResultsFor', 'No results for ')}</span><span translate="no">"{pdfQuery}"</span>
                 </div>
               )}
               {pdfResults.length === 0 && !pdfQuery.trim() && (
-                <div className="library-empty">Enter a query and press Search or Enter</div>
+                <div className="library-empty">{t('library.pdfSearch.enterQuery', 'Enter a query and press Search or Enter')}</div>
               )}
             </>
           </div>
         ) : loadStatus === 'error' ? (
           <div className="library-empty">
-            Failed to load library{loadError ? `: ${loadError.message}` : '.'} Open the Debug panel for details.
+            {t('library.empty.loadFailed', 'Failed to load library{detail} Open the Debug panel for details.', { detail: loadError ? `: ${loadError.message}` : '.' })}
           </div>
         ) : folderLibraryUi && files.length === 0 ? (
           <FolderLibraryEmptyState />
         ) : backendState === 'down' && files.length === 0 ? (
           <div className="library-empty">
-            Library will appear once the backend is reachable.
+            {t('library.empty.waitingForBackend', 'Library will appear once the backend is reachable.')}
           </div>
         ) : files.length === 0 && !filesComplete && (loading || backendState !== 'ok') ? (
           // No answer yet. `filesComplete` is the only proof of an empty
@@ -1427,20 +1449,20 @@ export function LibraryPanel() {
           // 2026-09-22 report was the old order of these branches: with the
           // backend silent, `loading` was still false and the panel offered
           // "Library is empty — Open Settings to scan" until the failure came.
-          <div className="library-empty">Loading library…</div>
+          <div className="library-empty">{t('library.empty.loading', 'Loading library…')}</div>
         ) : files.length === 0 && !filesComplete ? (
           // The backend answered but the list stream did not finish (a torn
           // stream, a parse error) — say that, with the way out, instead of
           // either a spinner for ever or a false "empty".
           <div className="library-empty">
-            <div>The library list did not finish loading.</div>
+            <div>{t('library.empty.didNotFinish', 'The library list did not finish loading.')}</div>
             <button className="library-empty-action" onClick={() => { void databankStore.fetchFiles({ force: true }); }}>
-              Reload
+              {t('library.empty.reload', 'Reload')}
             </button>
           </div>
         ) : files.length === 0 ? (
           <div className="library-empty">
-            <div>Library is empty — no files indexed yet.</div>
+            <div>{t('library.empty.libraryEmpty', 'Library is empty — no files indexed yet.')}</div>
             <button
               className="library-empty-action"
               onClick={() => {
@@ -1448,7 +1470,7 @@ export function LibraryPanel() {
                 window.dispatchEvent(new CustomEvent('settings-focus-section', { detail: 'server' }));
               }}
             >
-              Open Settings ▸ Library to scan
+              {t('library.empty.openSettingsToScan', 'Open Settings ▸ Library to scan')}
             </button>
           </div>
         ) : viewMode === 'history' ? (
@@ -1525,6 +1547,7 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
   searchFilter: string;
   onIndexFolder?: (folderPath: string) => void;
 }) {
+  const t = useT();
   const [currentPath, setCurrentPath] = useState('');
 
   useEffect(() => {
@@ -1556,7 +1579,7 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
         label: name,
         onRetry: (attempt) => {
           if (attempt === 2) {
-            boardStore.addToast(`Downloading "${name}" from cloud storage…`, 'info');
+            boardStore.addToast(t('library.live.downloadingFromCloud', 'Downloading "{name}" from cloud storage…', { name }), 'info');
           }
         },
       },
@@ -1571,7 +1594,7 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
     }
     const buffer = await res.arrayBuffer();
     return new File([buffer], name, { lastModified: modTime ? modTime * 1000 : Date.now() });
-  }, [currentPath]);
+  }, [currentPath, t]);
 
   const handleOpenLiveFile = useCallback(async (entry: import('../store/databank-store').BrowseEntry) => {
     try {
@@ -1598,8 +1621,8 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
     }
   }, [browseResult, readLiveFile]);
 
-  if (browsing && !browseResult) return <div className="library-empty">Loading...</div>;
-  if (!browseResult) return <div className="library-empty">Browse the live filesystem</div>;
+  if (browsing && !browseResult) return <div className="library-empty">{t('library.live.loading', 'Loading...')}</div>;
+  if (!browseResult) return <div className="library-empty">{t('library.live.browsePrompt', 'Browse the live filesystem')}</div>;
 
   const entries = browseResult.entries || [];
   // Client-side filter on the current directory's listing. Cheap — the
@@ -1618,10 +1641,10 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
         <div className="library-live-index-header">
           <button
             className="library-scan-btn"
-            title={currentPath ? `Index PDFs in "${currentPath}"` : 'Index all PDFs in library root'}
+            title={currentPath ? t('library.live.indexFolderHint', 'Index PDFs in "{path}"', { path: currentPath }) : t('library.live.indexRootHint', 'Index all PDFs in library root')}
             onClick={() => onIndexFolder(currentPath)}
           >
-            {currentPath ? `Index "${currentPath.split('/').pop()}"` : 'Index root'}
+            {currentPath ? t('library.live.indexFolder', 'Index "{name}"', { name: currentPath.split('/').pop() }) : t('library.live.indexRoot', 'Index root')}
           </button>
         </div>
       )}
@@ -1640,7 +1663,7 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
             {onIndexFolder && (
               <button
                 className="library-live-index-btn"
-                title={`Index PDFs in "${d.name}"`}
+                title={t('library.live.indexFolderHint', 'Index PDFs in "{path}"', { path: d.name })}
                 onClick={(e) => { e.stopPropagation(); onIndexFolder(dirPath); }}
               >
                 idx
@@ -1667,7 +1690,7 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
         );
       })}
       {dirs.length === 0 && files.length === 0 && (
-        <div className="library-empty">Empty directory</div>
+        <div className="library-empty">{t('library.live.emptyDirectory', 'Empty directory')}</div>
       )}
     </div>
   );
@@ -1677,10 +1700,10 @@ function LiveBrowser({ browseResult, browsing, searchFilter, onIndexFolder }: {
 
 const BINDING_CATEGORIES = ['schematic', 'datasheet', 'other'] as const;
 type BindingCategory = (typeof BINDING_CATEGORIES)[number];
-const CATEGORY_LABEL: Record<string, string> = {
-  schematic: 'Schematic',
-  datasheet: 'Datasheet',
-  other: 'Other',
+const CATEGORY_LABEL: Record<string, MessageRef> = {
+  schematic: msg('library.category.schematic', 'Schematic'),
+  datasheet: msg('library.category.datasheet', 'Datasheet'),
+  other: msg('library.category.other', 'Other'),
 };
 /** Auto-open default per category. Schematics open with their board;
  *  everything else is listed-only. The user can override per-binding via
@@ -1744,6 +1767,7 @@ type RenderedBinding =
 
 /** Toggle button for adding/removing a PDF from the pdf_donors list. */
 function DonorToggle({ fileId }: { fileId: number }) {
+  const t = useT();
   const { donorIds } = useDatabank();
   const isDonor = donorIds.has(fileId);
   const [busy, setBusy] = useState(false);
@@ -1789,10 +1813,10 @@ function DonorToggle({ fileId }: { fileId: number }) {
   };
 
   const label = busy
-    ? (isDonor ? 'Removing…' : 'Marking…')
+    ? (isDonor ? t('library.donor.removing', 'Removing…') : t('library.donor.marking', 'Marking…'))
     : indexing
-      ? 'Indexing…'
-      : isDonor ? 'Remove donor' : 'Mark as donor';
+      ? t('library.donor.indexing', 'Indexing…')
+      : isDonor ? t('library.donor.removeDonor', 'Remove donor') : t('library.donor.markAsDonor', 'Mark as donor');
 
   return (
     <button
@@ -1801,9 +1825,9 @@ function DonorToggle({ fileId }: { fileId: number }) {
       disabled={busy}
       title={isDonor
         ? (indexing
-            ? 'Indexing this donor PDF… (click to remove it from the donor pool)'
-            : 'Remove this PDF from the donor pool (will no longer appear in donor searches)')
-        : 'Mark this PDF as a donor (makes it appear in donor-scoped searches)'}
+            ? t('library.donor.indexingHint', 'Indexing this donor PDF… (click to remove it from the donor pool)')
+            : t('library.donor.removeHint', 'Remove this PDF from the donor pool (will no longer appear in donor searches)'))
+        : t('library.donor.markHint', 'Mark this PDF as a donor (makes it appear in donor-scoped searches)')}
     >
       {label}
     </button>
@@ -1811,15 +1835,16 @@ function DonorToggle({ fileId }: { fileId: number }) {
 }
 
 function useRevealLabel(): string {
+  const t = useT();
   const [platform, setPlatform] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
     window.electronAPI?.platform().then(p => { if (!cancelled) setPlatform(p); });
     return () => { cancelled = true; };
   }, []);
-  if (platform === 'darwin') return 'Show in Finder';
-  if (platform === 'win32') return 'Show in Explorer';
-  return 'Show in folder';
+  if (platform === 'darwin') return t('library.detail.showInFinder', 'Show in Finder');
+  if (platform === 'win32') return t('library.detail.showInExplorer', 'Show in Explorer');
+  return t('library.detail.showInFolder', 'Show in folder');
 }
 
 function RevealButton({ path }: { path: string }) {
@@ -1842,6 +1867,7 @@ function RevealButton({ path }: { path: string }) {
  *  expands the spoiler so the full path is selectable for copy. The whole
  *  row is monospace so directory separators line up across files. */
 function FileDetailPath({ path }: { path: string }) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   if (!path) return null;
   // Keep the head + tail visible, ellipse the middle. The 22-char chunks
@@ -1860,7 +1886,7 @@ function FileDetailPath({ path }: { path: string }) {
       tabIndex={0}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
     >
-      <span className="library-detail-path-label">path:</span>
+      <span className="library-detail-path-label">{t('library.detail.pathLabel', 'path:')}</span>
       <span className="library-detail-path-value">{expanded ? path : truncated}</span>
     </div>
   );
@@ -1876,6 +1902,7 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
   onUpdateBinding: (bindingId: number, patch: { category?: string; auto_open?: boolean }) => void;
   onDeleteBinding: (bindingId: number) => void;
 }) {
+  const t = useT();
   const [showBindPicker, setShowBindPicker] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
 
@@ -1909,22 +1936,22 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
   // One line, always visible: what the file is, at a glance.
   const summary = [
     resolved ? `${resolved.a_number} ${resolved.model}` : (detail.model || detail.board_number || ''),
-    isBoard && detail.part_count != null ? `${detail.part_count} parts` : '',
+    isBoard && detail.part_count != null ? t('library.detail.partsCount', '{count} parts', { count: detail.part_count }) : '',
     formatSize(detail.size),
   ].filter(Boolean).join(' · ');
   const facts: Array<[string, React.ReactNode]> = [];
-  if (detail.board_number) facts.push(['Board', <span translate="no">{detail.board_number}</span>]);
-  if (resolved) facts.push(['Device', <span><span className="library-detail-model-resolved">{`${resolved.a_number} ${resolved.model}`}</span>{resolved.info ? <span className="library-detail-model-info">{` · ${resolved.info}`}</span> : null}</span>]);
-  if (detail.model) facts.push(['Model', <span>{detail.model}</span>]);
-  if (detail.manufacturer) facts.push(['Maker', <span>{detail.manufacturer}</span>]);
-  if (detail.board_color) facts.push(['Colour', <span>{detail.board_color}</span>]);
+  if (detail.board_number) facts.push([t('library.detail.factBoard', 'Board'), <span translate="no">{detail.board_number}</span>]);
+  if (resolved) facts.push([t('library.detail.factDevice', 'Device'), <span><span className="library-detail-model-resolved">{`${resolved.a_number} ${resolved.model}`}</span>{resolved.info ? <span className="library-detail-model-info">{` · ${resolved.info}`}</span> : null}</span>]);
+  if (detail.model) facts.push([t('library.detail.factModel', 'Model'), <span>{detail.model}</span>]);
+  if (detail.manufacturer) facts.push([t('library.detail.factMaker', 'Maker'), <span>{detail.manufacturer}</span>]);
+  if (detail.board_color) facts.push([t('library.detail.factColour', 'Colour'), <span>{detail.board_color}</span>]);
   if (detail.part_count != null || detail.net_count != null) {
-    facts.push(['Contents', <span>{[
-      detail.part_count != null ? `${detail.part_count} parts` : '',
-      detail.net_count != null ? `${detail.net_count} nets` : '',
+    facts.push([t('library.detail.factContents', 'Contents'), <span>{[
+      detail.part_count != null ? t('library.detail.partsCount', '{count} parts', { count: detail.part_count }) : '',
+      detail.net_count != null ? t('library.detail.netsCount', '{count} nets', { count: detail.net_count }) : '',
     ].filter(Boolean).join(' · ')}</span>]);
   }
-  facts.push(['Size', <span>{formatSize(detail.size)}</span>]);
+  facts.push([t('library.detail.factSize', 'Size'), <span>{formatSize(detail.size)}</span>]);
 
   return (
     <div className="library-detail library-scroll" data-testid="library-detail">
@@ -1935,7 +1962,7 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
           <span className={`library-file-icon ${isBoard ? 'library-icon-board' : 'library-icon-pdf'}`}>{isBoard ? 'B' : 'P'}</span>
           <span className="library-detail-filename" title={detail.filename} translate="no">{detail.filename}</span>
           <div className="library-detail-icons">
-            <button className="library-detail-icon primary" data-testid="library-detail-open" onClick={() => onOpen(detail)} title="Open in viewer" aria-label="Open in viewer">
+            <button className="library-detail-icon primary" data-testid="library-detail-open" onClick={() => onOpen(detail)} title={t('library.detail.openInViewer', 'Open in viewer')} aria-label={t('library.detail.openInViewer', 'Open in viewer')}>
               <IconExternalLink size={15} />
             </button>
             {isElectron() ? (
@@ -1946,8 +1973,8 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
                 data-testid="library-detail-download"
                 href={`/api/files/path/${detail.path.split('/').map(encodeURIComponent).join('/')}?download=1`}
                 download={detail.filename}
-                title="Download"
-                aria-label="Download"
+                title={t('library.detail.download', 'Download')}
+                aria-label={t('library.detail.download', 'Download')}
               >
                 <IconDownload size={15} />
               </a>
@@ -1965,7 +1992,7 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
         aria-expanded={detailsOpen}
       >
         <IconChevronDown size={12} className={`library-statsbar-caret ${detailsOpen ? 'open' : ''}`} />
-        <span>Details</span>
+        <span>{t('library.detail.details', 'Details')}</span>
       </button>
 
       {detailsOpen && (
@@ -1983,8 +2010,8 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
           </dl>
           <FileDetailPath path={detail.path} />
           <div className="library-detail-actions">
-            <button className="library-detail-edit" onClick={() => setShowEditModal(true)} title="Edit metadata">
-              <IconPencil size={12} /><span>Edit metadata</span>
+            <button className="library-detail-edit" onClick={() => setShowEditModal(true)} title={t('library.detail.editMetadata', 'Edit metadata')}>
+              <IconPencil size={12} /><span>{t('library.detail.editMetadata', 'Edit metadata')}</span>
             </button>
             {detail.file_type === 'pdf' && <DonorToggle fileId={detail.id} />}
           </div>
@@ -2002,12 +2029,12 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
        *  semantics line up). */}
       <div className="library-detail-bindings">
         <div className="library-detail-bindings-header">
-          <span>{isBoard ? `Bindings (${detail.bindings.length})` : `Linked boards (${detail.bindings.length})`}</span>
+          <span>{isBoard ? t('library.detail.bindingsCount', 'Bindings ({count})', { count: detail.bindings.length }) : t('library.detail.linkedBoardsCount', 'Linked boards ({count})', { count: detail.bindings.length })}</span>
           {isBoard && (
             <button
               className="library-detail-bind-btn"
               onClick={() => setShowBindPicker(!showBindPicker)}
-              title="Bind a PDF"
+              title={t('library.detail.bindPdf', 'Bind a PDF')}
             >
               +
             </button>
@@ -2023,7 +2050,7 @@ function FileDetailPane({ detail, files, onOpen, onCreateBinding, onUpdateBindin
         />
 
         {detail.bindings.length === 0 && !showBindPicker && (
-          <div className="library-binding-empty">{isBoard ? 'No bindings' : 'Not linked to any board'}</div>
+          <div className="library-binding-empty">{isBoard ? t('library.detail.noBindings', 'No bindings') : t('library.detail.notLinked', 'Not linked to any board')}</div>
         )}
 
         {isBoard && showBindPicker && (
@@ -2066,6 +2093,7 @@ function BindingsGrouped({ bindings, isBoard, onOpen, onUpdateBinding, onDeleteB
   onUpdateBinding: (bindingId: number, patch: { category?: string; auto_open?: boolean }) => void;
   onDeleteBinding: (bindingId: number) => void;
 }) {
+  const t = useT();
   // Tag with `source` so future derived rows (board↔datasheet M2M) slot in
   // without restructuring this file. Today only 'binding' is emitted.
   const rendered: RenderedBinding[] = useMemo(
@@ -2126,7 +2154,7 @@ function BindingsGrouped({ bindings, isBoard, onOpen, onUpdateBinding, onDeleteB
       {visibleGroups.map((cat, i) => (
         <div key={cat}>
           {i > 0 && <div className="library-history-divider" aria-hidden="true" />}
-          <div className="library-binding-group-header">{CATEGORY_LABEL[cat]}</div>
+          <div className="library-binding-group-header">{t(CATEGORY_LABEL[cat])}</div>
           {groups[cat].map(r => (
             <BindingRow
               key={r.source === 'binding' ? `b-${r.id}` : `d-${r.pdf_file_id}`}
@@ -2150,6 +2178,7 @@ function BindingRow({ row, isBoard, onOpen, onUpdateBinding, onDeleteBinding }: 
   onUpdateBinding: (bindingId: number, patch: { category?: string; auto_open?: boolean }) => void;
   onDeleteBinding: (bindingId: number) => void;
 }) {
+  const t = useT();
   const boundFileId = row.source === 'binding'
     ? (isBoard ? row.pdf_file_id : row.board_file_id)
     : row.pdf_file_id;
@@ -2177,12 +2206,12 @@ function BindingRow({ row, isBoard, onOpen, onUpdateBinding, onDeleteBinding }: 
       <div
         className="library-binding-row"
         onDoubleClick={() => { if (boundFile) onOpen(boundFile); }}
-        title={boundFile ? `Double-click to open ${filename}` : undefined}
+        title={boundFile ? t('library.binding.doubleClickToOpen', 'Double-click to open {name}', { name: filename }) : undefined}
         style={boundFile ? { cursor: 'pointer' } : undefined}
       >
         <span className="library-file-icon library-icon-pdf">P</span>
         <span className="library-binding-name">{filename}</span>
-        <span className="library-binding-auto" title="Auto-detected from board metadata">D</span>
+        <span className="library-binding-auto" title={t('library.binding.autoDetected', 'Auto-detected from board metadata')}>D</span>
       </div>
     );
   }
@@ -2191,7 +2220,7 @@ function BindingRow({ row, isBoard, onOpen, onUpdateBinding, onDeleteBinding }: 
     <div
       className="library-binding-row"
       onDoubleClick={() => { if (boundFile) onOpen(boundFile); }}
-      title={boundFile ? `Double-click to open ${filename}` : undefined}
+      title={boundFile ? t('library.binding.doubleClickToOpen', 'Double-click to open {name}', { name: filename }) : undefined}
       style={boundFile ? { cursor: 'pointer' } : undefined}
     >
       <span className={`library-file-icon ${isBoard ? 'library-icon-pdf' : 'library-icon-board'}`}>
@@ -2211,22 +2240,24 @@ function BindingRow({ row, isBoard, onOpen, onUpdateBinding, onDeleteBinding }: 
           onChange={handleCategoryChange}
           onClick={(e) => e.stopPropagation()}
           onDoubleClick={(e) => e.stopPropagation()}
-          title={row.auto_open ? 'Auto-opens with board' : 'Listed only'}
+          title={row.auto_open ? t('library.binding.autoOpensWithBoard', 'Auto-opens with board') : t('library.binding.listedOnly', 'Listed only')}
         >
           {BINDING_CATEGORIES.map(c => (
-            <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
+            <option key={c} value={c}>{t(CATEGORY_LABEL[c])}</option>
           ))}
         </select>
       )}
       {row.auto_matched && (
         <span className="library-binding-auto"
-          title={`Linked automatically${row.source === 'binding' && row.rule ? ` — ${AUTOBIND_RULE_LABEL[row.rule] ?? row.rule}` : ''}`}>A</span>
+          title={row.source === 'binding' && row.rule
+            ? t('library.binding.linkedAutomaticallyRule', 'Linked automatically — {rule}', { rule: AUTOBIND_RULE_LABEL[row.rule] ?? row.rule })
+            : t('library.binding.linkedAutomatically', 'Linked automatically')}>A</span>
       )}
       <button
         className="library-binding-remove"
         onClick={(e) => { e.stopPropagation(); onDeleteBinding(row.id); }}
         onDoubleClick={(e) => e.stopPropagation()}
-        title="Remove binding"
+        title={t('library.binding.remove', 'Remove binding')}
       >
         x
       </button>
@@ -2240,6 +2271,7 @@ function BindPicker({ isBoard, focal, candidates, onPick }: {
   candidates: DatabankFile[];
   onPick: (file: DatabankFile) => void;
 }) {
+  const t = useT();
   const [filter, setFilter] = useState('');
   // Debounced: with thousands of PDFs a synchronous re-filter per keystroke
   // blocked the input (66–98 ms at 7.5 k candidates, linear in library size).
@@ -2289,7 +2321,7 @@ function BindPicker({ isBoard, focal, candidates, onPick }: {
         <input
           type="text"
           className="library-bind-picker-filter"
-          placeholder={`Filter ${isBoard ? 'PDFs' : 'boards'}…`}
+          placeholder={isBoard ? t('library.bindPicker.filterPdfs', 'Filter PDFs…') : t('library.bindPicker.filterBoards', 'Filter boards…')}
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
           autoFocus
@@ -2298,8 +2330,8 @@ function BindPicker({ isBoard, focal, candidates, onPick }: {
       {filtered.length === 0 ? (
         <div className="library-binding-empty">
           {scored.length === 0
-            ? `No ${isBoard ? 'PDFs' : 'boards'} available to bind`
-            : `No matches for "${filter}"`}
+            ? (isBoard ? t('library.bindPicker.noPdfsAvailable', 'No PDFs available to bind') : t('library.bindPicker.noBoardsAvailable', 'No boards available to bind'))
+            : t('library.bindPicker.noMatchesFor', 'No matches for "{filter}"', { filter })}
         </div>
       ) : (
         visible.map(({ f, score }) => (
@@ -2307,22 +2339,22 @@ function BindPicker({ isBoard, focal, candidates, onPick }: {
             key={f.id}
             className="library-bind-candidate"
             onClick={() => onPick(f)}
-            title={score >= 50 ? `Likely match (score ${score})` : undefined}
+            title={score >= 50 ? t('library.bindPicker.likelyMatch', 'Likely match (score {score})', { score }) : undefined}
           >
             <span className={`library-file-icon ${f.file_type === 'board' ? 'library-icon-board' : 'library-icon-pdf'}`}>
               {f.file_type === 'board' ? 'B' : 'P'}
             </span>
             <span>{f.filename}</span>
             {score >= 50 && (
-              <span className="library-bind-match-badge" title={`Likely match (score ${score})`}>match</span>
+              <span className="library-bind-match-badge" title={t('library.bindPicker.likelyMatch', 'Likely match (score {score})', { score })}>{t('library.bindPicker.matchBadge', 'match')}</span>
             )}
           </div>
         ))
       )}
       {hidden > 0 && (
         <div className="library-bind-more" data-testid="bind-picker-more">
-          … {hidden.toLocaleString()} more — type to narrow{' '}
-          <button type="button" onClick={() => setShowAll(true)}>Show all</button>
+          {t('library.bindPicker.moreTypeToNarrow', '… {count} more — type to narrow', { count: hidden.toLocaleString() })}{' '}
+          <button type="button" onClick={() => setShowAll(true)}>{t('library.bindPicker.showAll', 'Show all')}</button>
         </div>
       )}
     </div>
@@ -2337,6 +2369,7 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
   selectedFileId: number | null;
   searchFilter: string;
 }) {
+  const t = useT();
   // Subscribe to `files` so the row resolution re-runs after a hydrate, but
   // do path lookups via the store's Map<path,file> instead of rebuilding
   // a per-component Map. With 100k entries the rebuild was ~10–30ms.
@@ -2349,7 +2382,7 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
     if (sameDay) return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const yesterday = new Date(now);
     yesterday.setDate(yesterday.getDate() - 1);
-    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    if (d.toDateString() === yesterday.toDateString()) return t('library.history.yesterday', 'Yesterday');
     return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
   };
 
@@ -2388,7 +2421,7 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
         className={`library-file-row${dbFile ? '' : ' library-file-missing'}${selected ? ' selected' : ''}`}
         onClick={() => { if (dbFile) onSelectFile(dbFile); }}
         onDoubleClick={() => { if (dbFile) onOpenFile(dbFile); }}
-        title={dbFile ? item.path : `${item.path} (not in library)`}
+        title={dbFile ? item.path : t('library.history.notInLibrary', '{path} (not in library)', { path: item.path })}
       >
         <span className={`library-file-icon ${item.fileType === 'pdf' ? 'library-icon-pdf' : 'library-icon-board'}`}>
           {item.fileType === 'pdf' ? 'P' : 'B'}
@@ -2398,8 +2431,8 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
         <button
           className={`library-history-pin${isPinned ? ' is-pinned' : ''}`}
           onClick={(e) => { e.stopPropagation(); databankStore.toggleFavorite(item.path); }}
-          title={isPinned ? 'Unpin from top' : 'Pin to top'}
-          aria-label={isPinned ? 'Unpin from top' : 'Pin to top'}
+          title={isPinned ? t('library.history.unpin', 'Unpin from top') : t('library.history.pin', 'Pin to top')}
+          aria-label={isPinned ? t('library.history.unpin', 'Unpin from top') : t('library.history.pin', 'Pin to top')}
         >
           {isPinned ? <IconPinFilled size={14} /> : <IconPin size={14} />}
         </button>
@@ -2418,9 +2451,9 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
     <div className="library-history" ref={rootRef}>
       <div className="library-history-opened">
         {recentItems.length === 0 ? (
-          <div className="library-empty">No recently opened files.</div>
+          <div className="library-empty">{t('library.history.noneOpened', 'No recently opened files.')}</div>
         ) : filteredItems.length === 0 ? (
-          <div className="library-empty">No recent files match "{searchFilter}".</div>
+          <div className="library-empty">{t('library.history.noneMatch', 'No recent files match "{filter}".', { filter: searchFilter })}</div>
         ) : (
           <div className="library-tree-children">
             {pinned.map((item, i) => renderRow(item, i))}
@@ -2438,12 +2471,12 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
         aria-orientation="horizontal"
         onPointerDown={onSplitterDown}
       >
-        <span>Recently added</span>
+        <span>{t('library.history.recentlyAdded', 'Recently added')}</span>
       </div>
       <div className="library-history-added" data-testid="library-added" style={{ height: addedHeight }}>
         {added.length === 0 ? (
           <div className="library-empty">
-            {searchFilter.trim() ? `No added files match "${searchFilter}".` : 'No files in the library yet.'}
+            {searchFilter.trim() ? t('library.history.addedNoneMatch', 'No added files match "{filter}".', { filter: searchFilter }) : t('library.history.noneInLibrary', 'No files in the library yet.')}
           </div>
         ) : (
           <div className="library-tree-children">
@@ -2453,14 +2486,14 @@ function HistoryView({ onOpenFile, onSelectFile, selectedFileId, searchFilter }:
                 className={`library-file-row${file.id === selectedFileId ? ' selected' : ''}`}
                 onClick={() => onSelectFile(file)}
                 onDoubleClick={() => onOpenFile(file)}
-                title={dropped ? `Dropped as ${dropped}\nAlready in the library: ${file.path}` : file.path}
+                title={dropped ? t('library.history.droppedAs', 'Dropped as {name}\nAlready in the library: {path}', { name: dropped, path: file.path }) : file.path}
                 data-dropped-existing={dropped ? 'true' : undefined}
               >
                 <span className={`library-file-icon ${file.file_type === 'pdf' ? 'library-icon-pdf' : 'library-icon-board'}`}>
                   {file.file_type === 'pdf' ? 'P' : 'B'}
                 </span>
                 <span className="library-file-name">{file.filename}</span>
-                {dropped && <span className="library-added-existing">already in library</span>}
+                {dropped && <span className="library-added-existing">{t('library.history.alreadyInLibrary', 'already in library')}</span>}
                 <span className="library-history-time">{formatTime(at)}</span>
               </div>
             ))}
@@ -2524,19 +2557,20 @@ function SearchResultsView({ results, selectedFileId, onSelectResult, onOpenResu
   onOpenResult: (r: SearchResult) => void;
   searching: boolean;
 }) {
+  const t = useT();
   return (
     <div className="library-search-results">
       <div className="library-search-results-header">
         {searching
-          ? <>Searching… {results.length} found <span className="library-search-spinner" aria-hidden /></>
-          : `${results.length} result${results.length !== 1 ? 's' : ''}`}
+          ? <>{t('library.search.searchingFound', 'Searching… {n} found', { n: results.length })} <span className="library-search-spinner" aria-hidden /></>
+          : t('library.search.resultsCount', '{n, plural, one {# result} other {# results}}', { n: results.length })}
       </div>
       {results.map((r, i) => (
         <div
           key={`${r.file_id}-${i}`}
           className={`library-search-result${r.file_id === selectedFileId ? ' selected' : ''}`}
           tabIndex={0}
-          title="Double-click or press Enter to open"
+          title={t('library.search.openHint', 'Double-click or press Enter to open')}
           onClick={() => onSelectResult(r.file_id)}
           onDoubleClick={() => onOpenResult(r)}
           onKeyDown={(e) => {
@@ -2547,15 +2581,15 @@ function SearchResultsView({ results, selectedFileId, onSelectResult, onOpenResu
             <span className="library-file-icon library-icon-pdf">P</span>
             <span className="library-search-result-file">{r.filename}</span>
             <span className="library-search-result-hits">
-              {r.hit_count ?? 1} hit{(r.hit_count ?? 1) === 1 ? '' : 's'}
+              {t('library.search.hitsCount', '{n, plural, one {# hit} other {# hits}}', { n: r.hit_count ?? 1 })}
             </span>
             <span className="library-search-result-page">p{r.page_num}</span>
             <button
               className="library-search-result-open"
-              title="Open this PDF"
+              title={t('library.search.openPdf', 'Open this PDF')}
               onClick={(e) => { e.stopPropagation(); onOpenResult(r); }}
             >
-              Open
+              {t('library.search.open', 'Open')}
             </button>
           </div>
           {r.snippet && (
@@ -2569,7 +2603,7 @@ function SearchResultsView({ results, selectedFileId, onSelectResult, onOpenResu
               onClick={(e) => e.stopPropagation()}
             >
               <summary>
-                +{r.copies.length} cop{r.copies.length === 1 ? 'y' : 'ies'}
+                {t('library.search.copiesCount', '{n, plural, one {+# copy} other {+# copies}}', { n: r.copies.length })}
               </summary>
               {r.copies.map((p) => (
                 <div key={p} className="library-copies-path" title={p}>
@@ -2614,6 +2648,7 @@ function NameGroupedFileRows({ files, indent, selectedFileId, onSelectFile, onOp
   onSelectFile: (f: DatabankFile) => void;
   onOpenFile: (f: DatabankFile) => void;
 }) {
+  const t = useT();
   // Group by lowercased filename, preserving first-seen order.
   const groups: CollapsedDatabankFile[][] = [];
   const byName = new Map<string, CollapsedDatabankFile[]>();
@@ -2665,7 +2700,7 @@ function NameGroupedFileRows({ files, indent, selectedFileId, onSelectFile, onOp
               style={{ paddingLeft: indent * 16 + 20 }}
               onClick={e => e.stopPropagation()}
             >
-              <summary>+{extra} same-name {extra === 1 ? 'variant' : 'variants'}</summary>
+              <summary>{t('library.tree.sameNameVariants', '{n, plural, one {+# same-name variant} other {+# same-name variants}}', { n: extra })}</summary>
               {group.slice(1).map(v => (
                 <FileRow
                   key={v.id}
@@ -2703,6 +2738,7 @@ function MetadataView({ groups, unrecognizedTree, selectedFileId, filterFile, se
    *  invoke a single global "collapse all" button. */
   registerCollapseAll?: (fn: (() => void) | null, hasExpanded: boolean) => void;
 }) {
+  const t = useT();
   const [expanded, toggle, collapseAll] = usePersistedExpanded('boardripper-tree-metadata');
 
   // Collapse byte-identical duplicates across the WHOLE view (after filtering)
@@ -2828,7 +2864,7 @@ function MetadataView({ groups, unrecognizedTree, selectedFileId, filterFile, se
         if (rootChildren.length === 0 && rootFiles.length === 0) return null;
         return (
           <>
-            <div className="library-tree-separator"><span>unrecognized</span></div>
+            <div className="library-tree-separator"><span>{t('library.tree.unrecognized', 'unrecognized')}</span></div>
             {rootChildren.map(child => (
               <FolderNodeView
                 key={child.path}
@@ -3032,6 +3068,7 @@ function LibraryHitList({ hits, selectedFileId, onReveal, onOpen }: {
   onReveal: (h: LibraryHit) => void;
   onOpen: (f: DatabankFile) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(true);
   const [showAll, setShowAll] = useState(false);
   // Fade the bottom edge only while there is more to scroll to.
@@ -3058,11 +3095,11 @@ function LibraryHitList({ hits, selectedFileId, onReveal, onOpen }: {
         className="library-hits-head"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        title={open ? 'Hide the list' : 'Show the list'}
+        title={open ? t('library.hits.hideList', 'Hide the list') : t('library.hits.showList', 'Show the list')}
       >
         <IconChevronDown size={13} className={`library-statsbar-caret ${open ? 'open' : ''}`} />
-        <span className="library-hits-count">{`${hits.length} file${hits.length === 1 ? '' : 's'} found`}</span>
-        <span className="library-hits-hint">{open ? 'hide' : 'show'}</span>
+        <span className="library-hits-count">{t('library.hits.filesFound', '{n, plural, one {# file found} other {# files found}}', { n: hits.length })}</span>
+        <span className="library-hits-hint">{open ? t('library.hits.hide', 'hide') : t('library.hits.show', 'show')}</span>
       </button>
       {open && (
         <div
@@ -3077,7 +3114,7 @@ function LibraryHitList({ hits, selectedFileId, onReveal, onOpen }: {
               data-testid="library-hit"
               onClick={() => onReveal(h)}
               onDoubleClick={() => onOpen(h.file)}
-              title={`${h.file.path}\nClick to show it in the tree, double-click to open`}
+              title={t('library.hits.clickHint', '{path}\nClick to show it in the tree, double-click to open', { path: h.file.path })}
             >
               <span className={`library-file-icon ${h.file.file_type === 'board' ? 'library-icon-board' : 'library-icon-pdf'}`}>
                 {h.file.file_type === 'board' ? 'B' : 'P'}
@@ -3090,7 +3127,7 @@ function LibraryHitList({ hits, selectedFileId, onReveal, onOpen }: {
           ))}
           {!showAll && hits.length > HIT_LIST_CAP && (
             <button type="button" className="library-hits-more" onClick={() => setShowAll(true)}>
-              {`Show all ${hits.length}`}
+              {t('library.hits.showAll', 'Show all {n}', { n: hits.length })}
             </button>
           )}
         </div>
@@ -3112,6 +3149,7 @@ function FolderView({ tree, treeLoading, selectedFileId, filterFile, searchFilte
   onIndexFolder?: (folderPath: string) => void;
   registerCollapseAll?: (fn: (() => void) | null, hasExpanded: boolean) => void;
 }) {
+  const t = useT();
   const [expanded, toggle, collapseAll, expandPaths] = usePersistedExpanded('boardripper-tree-folders', ['']);
   const treeRef = useRef<HTMLDivElement>(null);
   const pendingRevealRef = useRef<number | null>(null);
@@ -3160,15 +3198,15 @@ function FolderView({ tree, treeLoading, selectedFileId, filterFile, searchFilte
               <div className="library-loadstrip-fill indeterminate" />
             </div>
             <div className="library-loadstrip-text">
-              <span className="library-loadstrip-phase">Loading folder tree</span>
-              <span className="library-loadstrip-note">~2 MB · one moment</span>
+              <span className="library-loadstrip-phase">{t('library.folders.loadingTree', 'Loading folder tree')}</span>
+              <span className="library-loadstrip-note">{t('library.folders.loadingTreeNote', '~2 MB · one moment')}</span>
             </div>
           </div>
         </div>
       );
     }
     return <div className="library-empty">
-      {searchFilter.trim() ? `No folders match "${searchFilter}".` : 'Loading folder tree...'}
+      {searchFilter.trim() ? t('library.folders.noneMatch', 'No folders match "{filter}".', { filter: searchFilter }) : t('library.folders.loadingTreeEllipsis', 'Loading folder tree...')}
     </div>;
   }
 
@@ -3207,6 +3245,7 @@ function FolderNodeView({ node, depth, expanded, selectedFileId, filterFile, fil
   onOpenFile: (f: DatabankFile) => void;
   onIndexFolder?: (folderPath: string) => void;
 }) {
+  const t = useT();
   const isExpanded = expanded.has(node.path);
   const nodeFiles = resolveNodeFiles(node);
   const hasChildren = (node.children && node.children.length > 0) || nodeFiles.length > 0;
@@ -3237,7 +3276,7 @@ function FolderNodeView({ node, depth, expanded, selectedFileId, filterFile, fil
         {showIdxBtn && (
           <button
             className="library-live-index-btn"
-            title={`Re-index PDFs in "${node.path}"`}
+            title={t('library.folders.reindexHint', 'Re-index PDFs in "{path}"', { path: node.path })}
             onClick={(e) => { e.stopPropagation(); onIndexFolder!(node.path); }}
           >
             idx
@@ -3284,8 +3323,8 @@ function FolderNodeView({ node, depth, expanded, selectedFileId, filterFile, fil
             >
               <IconChevronDown size={12} className={`library-statsbar-caret ${showNeighbours ? 'open' : ''}`} />
               <span>{showNeighbours
-                ? `Hide the other ${neighbours.length} files in this folder`
-                : `${neighbours.length} more file${neighbours.length === 1 ? '' : 's'} in this folder`}</span>
+                ? t('library.folders.hideOtherFiles', '{n, plural, one {Hide the other # file in this folder} other {Hide the other # files in this folder}}', { n: neighbours.length })
+                : t('library.folders.moreFilesInFolder', '{n, plural, one {# more file in this folder} other {# more files in this folder}}', { n: neighbours.length })}</span>
             </button>
           )}
           {neighboursOpen && neighbours.map(f => (
@@ -3327,6 +3366,7 @@ function FileRow({ file, selected, indent, showPreview, hit = false, neighbour =
   onSelect?: (f: DatabankFile) => void;
   onOpen: (f: DatabankFile) => void;
 }) {
+  const t = useT();
   const icon = file.file_type === 'board' ? 'B' : 'P';
   const iconClass = file.file_type === 'board' ? 'library-icon-board' : 'library-icon-pdf';
   const previewEnabled = showPreview && databankStore.showPreviews;
@@ -3355,8 +3395,8 @@ function FileRow({ file, selected, indent, showPreview, hit = false, neighbour =
           className="library-copies-chip"
           title={
             copyPaths && copyPaths.length
-              ? `${copyCount} byte-identical ${copyCount === 1 ? 'copy' : 'copies'} also at:\n${copyPaths.join('\n')}`
-              : `${copyCount} byte-identical ${copyCount === 1 ? 'copy' : 'copies'} collapsed`
+              ? t('library.fileRow.copiesAlsoAt', '{n, plural, one {# byte-identical copy} other {# byte-identical copies}} also at:\n{paths}', { n: copyCount, paths: copyPaths.join('\n') })
+              : t('library.fileRow.copiesCollapsed', '{n, plural, one {# byte-identical copy} other {# byte-identical copies}} collapsed', { n: copyCount })
           }
         >
           ×{copyCount + 1}
@@ -3425,6 +3465,7 @@ function PreviewThumbnail({ file }: { file: DatabankFile }) {
  *  Surfaces whether the boards.db resolver match has a populated colors.hex —
  *  so the user knows whether "Use board metadata color" will affect this file. */
 function PcbColorRow({ detail }: { detail: FileDetail }) {
+  const t = useT();
   const colorName = detail.board_color || '';
   const colorHex = detail.board_color_hex || '';
 
@@ -3432,18 +3473,18 @@ function PcbColorRow({ detail }: { detail: FileDetail }) {
   let labelText: string;
   if (!colorName) {
     dotColor = '#666';
-    labelText = '— (no resolver match)';
+    labelText = t('library.metadataModal.noResolverMatch', '— (no resolver match)');
   } else if (!colorHex) {
     dotColor = '#666';
-    labelText = `${colorName} (no hex yet)`;
+    labelText = t('library.metadataModal.noHexYet', '{color} (no hex yet)', { color: colorName });
   } else {
     dotColor = colorHex;
-    labelText = `${colorName} (hex set)`;
+    labelText = t('library.metadataModal.hexSet', '{color} (hex set)', { color: colorName });
   }
 
   return (
     <div className="library-modal-pcb-color">
-      <span>PCB Color:</span>
+      <span>{t('library.metadataModal.pcbColor', 'PCB Color:')}</span>
       <span className="library-modal-pcb-color-dot" style={{ background: dotColor }} aria-hidden="true" />
       <span className="library-modal-pcb-color-text">{labelText}</span>
     </div>
@@ -3454,6 +3495,7 @@ function MetadataEditModal({ detail, onClose }: {
   detail: FileDetail;
   onClose: () => void;
 }) {
+  const t = useT();
   const [boardNumber, setBoardNumber] = useState(detail.board_number || '');
   const [manufacturer, setManufacturer] = useState(detail.manufacturer || '');
   const [model, setModel] = useState(detail.model || '');
@@ -3475,45 +3517,45 @@ function MetadataEditModal({ detail, onClose }: {
   return (
     <div className="library-modal-backdrop" onClick={onClose}>
       <div className="library-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="library-modal-title">Edit Metadata</div>
+        <div className="library-modal-title">{t('library.metadataModal.title', 'Edit Metadata')}</div>
         <div className="library-modal-filename">{detail.filename}</div>
 
         <PcbColorRow detail={detail} />
 
         <label className="library-modal-field">
-          <span>Board Number</span>
+          <span>{t('library.metadataModal.boardNumber', 'Board Number')}</span>
           <input
             type="text"
             value={boardNumber}
             onChange={(e) => setBoardNumber(e.target.value)}
-            placeholder="e.g. 820-02020"
+            placeholder={t('library.metadataModal.boardNumberPlaceholder', 'e.g. 820-02020')}
           />
         </label>
 
         <label className="library-modal-field">
-          <span>Manufacturer</span>
+          <span>{t('library.metadataModal.manufacturer', 'Manufacturer')}</span>
           <input
             type="text"
             value={manufacturer}
             onChange={(e) => setManufacturer(e.target.value)}
-            placeholder="e.g. Apple"
+            placeholder={t('library.metadataModal.manufacturerPlaceholder', 'e.g. Apple')}
           />
         </label>
 
         <label className="library-modal-field">
-          <span>Model</span>
+          <span>{t('library.metadataModal.model', 'Model')}</span>
           <input
             type="text"
             value={model}
             onChange={(e) => setModel(e.target.value)}
-            placeholder="e.g. MacBook Pro 16"
+            placeholder={t('library.metadataModal.modelPlaceholder', 'e.g. MacBook Pro 16')}
           />
         </label>
 
         <div className="library-modal-actions">
-          <button onClick={onClose} disabled={saving}>Cancel</button>
+          <button onClick={onClose} disabled={saving}>{t('library.metadataModal.cancel', 'Cancel')}</button>
           <button className="library-modal-save" onClick={handleSave} disabled={saving}>
-            {saving ? 'Saving...' : 'Save'}
+            {saving ? t('library.metadataModal.saving', 'Saving...') : t('library.metadataModal.save', 'Save')}
           </button>
         </div>
       </div>

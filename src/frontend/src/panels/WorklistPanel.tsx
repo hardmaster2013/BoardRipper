@@ -51,6 +51,8 @@ import { useSelectionSet } from '../hooks/useSelectionSet';
 import { useBoardStore } from '../hooks/useBoardStore';
 import { copyText } from '../clipboard';
 import { looseMatcher } from '../store/loose-match';
+import { msg, type MessageRef } from '../i18n';
+import { useT } from '../i18n/react';
 
 // ── Mark tables. Cycling order: none → replaced → reworked → cleaned → none.
 //    The same colours the canvas highlight uses (MARK_COLOR_HEX in the store).
@@ -60,14 +62,17 @@ const MARK_ICON: Record<WorklistMark, ComponentType<{ size?: number; stroke?: nu
   reworked: IconSolderingIron as typeof IconReplace, // hand-composed (MDI + game-icons), fill-based
   cleaned: IconSparkles,
 };
-const MARK_SHORT_LABEL: Record<WorklistMark, string> = {
-  none: 'No mark', replaced: 'Replaced', reworked: 'Reworked', cleaned: 'Cleaned',
+const MARK_SHORT_LABEL: Record<WorklistMark, MessageRef> = {
+  none: msg('worklist.mark.none', 'No mark'),
+  replaced: msg('worklist.mark.replaced', 'Replaced'),
+  reworked: msg('worklist.mark.reworked', 'Reworked'),
+  cleaned: msg('worklist.mark.cleaned', 'Cleaned'),
 };
-const MARK_TITLE: Record<WorklistMark, string> = {
-  none: 'No mark. Click to set Replaced. Cycle: Replaced → Reworked → Cleaned → no mark. Shift-click cycles backwards.',
-  replaced: 'Replaced. Click to advance to Reworked. Shift-click to clear.',
-  reworked: 'Reworked. Click to advance to Cleaned. Shift-click to go back to Replaced.',
-  cleaned: 'Cleaned. Click to clear. Shift-click to go back to Reworked.',
+const MARK_TITLE: Record<WorklistMark, MessageRef> = {
+  none: msg('worklist.mark.title.none', 'No mark. Click to set Replaced. Cycle: Replaced → Reworked → Cleaned → no mark. Shift-click cycles backwards.'),
+  replaced: msg('worklist.mark.title.replaced', 'Replaced. Click to advance to Reworked. Shift-click to clear.'),
+  reworked: msg('worklist.mark.title.reworked', 'Reworked. Click to advance to Cleaned. Shift-click to go back to Replaced.'),
+  cleaned: msg('worklist.mark.title.cleaned', 'Cleaned. Click to clear. Shift-click to go back to Reworked.'),
 };
 // 'none' stays muted so an unmarked row reads as "not yet touched" instead of
 // glowing in the canvas-side amber.
@@ -81,14 +86,17 @@ const MARK_BTN_COLOR: Record<WorklistMark, string> = {
 const NET_MARK_ICON: Record<NetWorklistMark, ComponentType<{ size?: number; stroke?: number }> | null> = {
   none: null, short: IconAlertTriangle, solved: IconCheck, absent: IconUnlink,
 };
-const NET_MARK_SHORT_LABEL: Record<NetWorklistMark, string> = {
-  none: 'No mark', short: 'Short', solved: 'Solved', absent: 'Absent',
+const NET_MARK_SHORT_LABEL: Record<NetWorklistMark, MessageRef> = {
+  none: msg('worklist.mark.none', 'No mark'),
+  short: msg('worklist.netMark.short', 'Short'),
+  solved: msg('worklist.netMark.solved', 'Solved'),
+  absent: msg('worklist.netMark.absent', 'Absent'),
 };
-const NET_MARK_TITLE: Record<NetWorklistMark, string> = {
-  none: 'No mark. Click to set Short. Cycle: Short → Solved → Absent → no mark. Shift-click cycles backwards.',
-  short: 'Short. Click to advance to Solved. Shift-click to clear.',
-  solved: 'Solved. Click to advance to Absent. Shift-click to go back to Short.',
-  absent: 'Absent (net not present / not reaching). Click to clear. Shift-click to go back to Solved.',
+const NET_MARK_TITLE: Record<NetWorklistMark, MessageRef> = {
+  none: msg('worklist.netMark.title.none', 'No mark. Click to set Short. Cycle: Short → Solved → Absent → no mark. Shift-click cycles backwards.'),
+  short: msg('worklist.netMark.title.short', 'Short. Click to advance to Solved. Shift-click to clear.'),
+  solved: msg('worklist.netMark.title.solved', 'Solved. Click to advance to Absent. Shift-click to go back to Short.'),
+  absent: msg('worklist.netMark.title.absent', 'Absent (net not present / not reaching). Click to clear. Shift-click to go back to Solved.'),
 };
 const NET_MARK_BTN_COLOR: Record<NetWorklistMark, string> = {
   none: 'var(--text-secondary)',
@@ -109,32 +117,34 @@ async function copyToClipboard(text: string, summary: string): Promise<void> {
 /** Read the clipboard, validate the `-[name]-` header, import as a new active
  *  worklist. Entries whose refdes is not on this board are still imported but
  *  flagged unresolved — useful when the sender's board version is slightly off
- *  but you want their notes. */
-async function importFromClipboard(): Promise<void> {
+ *  but you want their notes. `t` is passed in since this runs outside any
+ *  component and cannot call useT() itself. */
+async function importFromClipboard(t: ReturnType<typeof useT>): Promise<void> {
   let text = '';
   try {
     text = await navigator.clipboard.readText();
   } catch (e) {
-    boardStore.addToast(`Clipboard read failed: ${e instanceof Error ? e.message : String(e)}`, 'error');
+    boardStore.addToast(t('worklist.toast.clipboardReadFailed', 'Clipboard read failed: {error}', { error: e instanceof Error ? e.message : String(e) }), 'error');
     return;
   }
-  if (!text.trim()) { boardStore.addToast('Clipboard is empty.', 'error'); return; }
+  if (!text.trim()) { boardStore.addToast(t('worklist.toast.clipboardEmpty', 'Clipboard is empty.'), 'error'); return; }
   const r = worklistStore.importFromText(text);
   if (!r) {
-    boardStore.addToast('Clipboard does not look like a worklist. First line must be -[name]-.', 'error');
+    boardStore.addToast(t('worklist.toast.clipboardNotAWorklist', 'Clipboard does not look like a worklist. First line must be -[name]-.'), 'error');
     return;
   }
   const missing = r.parts - r.resolved;
-  const netSuffix = r.nets > 0 ? `, ${r.nets} net${r.nets === 1 ? '' : 's'}` : '';
+  const netSuffix = r.nets > 0 ? t('worklist.toast.netSuffix', ', {n, plural, one {# net} other {# nets}}', { n: r.nets }) : '';
   boardStore.addToast(
     missing > 0
-      ? `Imported "${r.created}": ${r.resolved}/${r.parts} parts found on this board (${missing} missing)${netSuffix}.`
-      : `Imported "${r.created}" (${r.parts} part${r.parts === 1 ? '' : 's'}${netSuffix}).`,
+      ? t('worklist.toast.importedMissing', 'Imported "{name}": {resolved}/{parts} parts found on this board ({missing} missing){netSuffix}.', { name: r.created, resolved: r.resolved, parts: r.parts, missing, netSuffix })
+      : t('worklist.toast.importedOk', 'Imported "{name}" ({parts, plural, one {# part} other {# parts}}{netSuffix}).', { name: r.created, parts: r.parts, netSuffix }),
     'info',
   );
 }
 
 export function WorklistPanel() {
+  const t = useT();
   const { activeWorklist, summaries, hasBoard } = useWorklist();
   const sel = useSelectionSet();
   const { activeTabId } = useBoardStore();
@@ -145,7 +155,7 @@ export function WorklistPanel() {
   useEffect(() => { void worklistStore.syncToActiveTab(); }, [activeTabId]);
 
   if (!hasBoard) {
-    return <div className="wl-empty">Open a board to begin worklisting. Worklists themselves are in Tools ▸ Worklists.</div>;
+    return <div className="wl-empty">{t('worklist.panel.noBoard', 'Open a board to begin worklisting. Worklists themselves are in Tools ▸ Worklists.')}</div>;
   }
 
   return (
@@ -156,17 +166,17 @@ export function WorklistPanel() {
       {sel.count > 0 && (
         <section className="wl-band">
           <div className="wl-band-head">
-            <span style={{ fontWeight: 600 }}>Cyan selection</span>
+            <span style={{ fontWeight: 600 }}>{t('worklist.band.title', 'Cyan selection')}</span>
             <span className="wl-pill">{sel.count}</span>
             <button
               className="wl-hl"
               style={{ marginLeft: 'auto' }}
               onClick={() => { if (activeTabId != null) selectionSetStore.clear(activeTabId); }}
-              title="Clear the cyan canvas highlight + connection glow (parts stay on the board, worklist untouched)"
-            >Clear</button>
+              title={t('worklist.band.clearHint', 'Clear the cyan canvas highlight + connection glow (parts stay on the board, worklist untouched)')}
+            >{t('worklist.band.clear', 'Clear')}</button>
           </div>
           <div className="wl-band-sub">
-            Loaded by multi-select on the canvas. Visual only — has no effect on the worklist contents.
+            {t('worklist.band.hint', 'Loaded by multi-select on the canvas. Visual only — has no effect on the worklist contents.')}
           </div>
         </section>
       )}
@@ -198,19 +208,19 @@ export function WorklistPanel() {
 // ── Suggestions: the worklists that match this board ─────────────────────
 
 /** How long ago, in the words a row has room for. */
-function age(ms: number): string {
+function age(ms: number, t: ReturnType<typeof useT>): string {
   const d = Date.now() - ms;
-  if (d < 60_000) return 'now';
-  if (d < 3_600_000) return `${Math.round(d / 60_000)} min ago`;
-  if (d < 86_400_000) return `${Math.round(d / 3_600_000)} h ago`;
-  if (d < 30 * 86_400_000) return `${Math.round(d / 86_400_000)} d ago`;
-  return `${Math.round(d / (30 * 86_400_000))} mo ago`;
+  if (d < 60_000) return t('worklist.age.now', 'now');
+  if (d < 3_600_000) return t('worklist.age.minutesAgo', '{n} min ago', { n: Math.round(d / 60_000) });
+  if (d < 86_400_000) return t('worklist.age.hoursAgo', '{n} h ago', { n: Math.round(d / 3_600_000) });
+  if (d < 30 * 86_400_000) return t('worklist.age.daysAgo', '{n} d ago', { n: Math.round(d / 86_400_000) });
+  return t('worklist.age.monthsAgo', '{n} mo ago', { n: Math.round(d / (30 * 86_400_000)) });
 }
 
-function sizeLine(w: WorklistSummary): string {
-  const p = w.parts ? `${w.parts} part${w.parts === 1 ? '' : 's'}` : '';
-  const n = w.nets ? `${w.nets} net${w.nets === 1 ? '' : 's'}` : '';
-  return [p, n].filter(Boolean).join(' · ') || 'empty';
+function sizeLine(w: WorklistSummary, t: ReturnType<typeof useT>): string {
+  const p = w.parts ? t('worklist.sizeLine.parts', '{n, plural, one {# part} other {# parts}}', { n: w.parts }) : '';
+  const n = w.nets ? t('worklist.sizeLine.nets', '{n, plural, one {# net} other {# nets}}', { n: w.nets }) : '';
+  return [p, n].filter(Boolean).join(' · ') || t('worklist.sizeLine.empty', 'empty');
 }
 
 /**
@@ -225,7 +235,8 @@ function WorklistSuggestions({ tabId, summaries, loadedId, onCreated }: {
   loadedId: string | null;
   onCreated: (id: string) => void;
 }) {
-  const tab = boardStore.tabs.find(t => t.id === tabId) ?? null;
+  const t = useT();
+  const tab = boardStore.tabs.find(bt => bt.id === tabId) ?? null;
   useEffect(() => { if (tab) ensureBoardFacts(tab); }, [tab]);
   const suggestions = useMemo(
     () => (tab ? suggestWorklists(boardKeysForTab(tab), summaries) : []),
@@ -244,9 +255,9 @@ function WorklistSuggestions({ tabId, summaries, loadedId, onCreated }: {
   if (suggestions.length === 0) {
     return (
       <div className="wl-sugg empty" data-testid="worklist-suggestions" data-count="0">
-        <span className="wl-sugg-title">{loadedId ? 'No other worklists for this board' : 'No worklists for this board yet'}</span>
+        <span className="wl-sugg-title">{loadedId ? t('worklist.suggestions.noneOther', 'No other worklists for this board') : t('worklist.suggestions.noneYet', 'No worklists for this board yet')}</span>
         <button type="button" className="wl-act" data-testid="worklist-suggest-new" onClick={create}>
-          <IconPlus size={13} stroke={1.9} />New worklist
+          <IconPlus size={13} stroke={1.9} />{t('worklist.action.newWorklist', 'New worklist')}
         </button>
       </div>
     );
@@ -259,10 +270,10 @@ function WorklistSuggestions({ tabId, summaries, loadedId, onCreated }: {
         <button type="button" className="wl-sugg-toggle" data-testid="worklist-suggest-toggle"
           aria-expanded={expanded} onClick={() => setOpen(!expanded)}>
           {expanded ? <IconChevronDown size={13} stroke={2} /> : <IconChevronRight size={13} stroke={2} />}
-          <span className="wl-sugg-title">{`${n} matching worklist${n === 1 ? '' : 's'}`}</span>
+          <span className="wl-sugg-title">{t('worklist.suggestions.matchCount', '{n, plural, one {# matching worklist} other {# matching worklists}}', { n })}</span>
         </button>
         <button type="button" className="wl-act" data-testid="worklist-suggest-new" onClick={create}>
-          <IconPlus size={13} stroke={1.9} />New
+          <IconPlus size={13} stroke={1.9} />{t('worklist.action.new', 'New')}
         </button>
       </div>
       {expanded && (
@@ -278,18 +289,18 @@ function WorklistSuggestions({ tabId, summaries, loadedId, onCreated }: {
                     <span className="nm">{w.name}</span>
                   </div>
                   <div className="wl-sugg-sub">
-                    {`${sizeLine(w)} · ${age(w.updatedAt)}`}
-                    {s.byTag && <span className="why">{` · tag “${s.via}”`}</span>}
-                    {!s.byTag && s.weight < 3 && <span className="why">{` · matches ${s.key.what}`}</span>}
+                    {`${sizeLine(w, t)} · ${age(w.updatedAt, t)}`}
+                    {s.byTag && <span className="why">{t('worklist.suggestions.viaTag', ' · tag “{tag}”', { tag: s.via })}</span>}
+                    {!s.byTag && s.weight < 3 && <span className="why">{t('worklist.suggestions.matchReason', ' · matches {what}', { what: s.key.what })}</span>}
                   </div>
                 </div>
                 {here
-                  ? <span className="wl-sugg-here">open</span>
+                  ? <span className="wl-sugg-here">{t('worklist.suggestions.openState', 'open')}</span>
                   : (
                     <button type="button" className="wl-hl" data-testid="worklist-suggestion-open"
                       onClick={() => worklistStore.loadOnTab(tabId, w.id)}
-                      title="Load this worklist on this board (for this session; it stays attributed to its own board name)">
-                      Open
+                      title={t('worklist.suggestions.openHint', 'Load this worklist on this board (for this session; it stays attributed to its own board name)')}>
+                      {t('worklist.action.open', 'Open')}
                     </button>
                   )}
               </div>
@@ -308,6 +319,7 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
   loadedId: string | null;
   onCreated: (id: string) => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -329,7 +341,7 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
   // Every worklist, searched by name, board name and tags (loose rule).
   const hits = useMemo(() => {
     const m = looseMatcher(q.trim());
-    return summaries.filter(w => !q.trim() || m.test(w.name) || m.test(w.board) || w.tags.some(t => m.test(t)));
+    return summaries.filter(w => !q.trim() || m.test(w.name) || m.test(w.board) || w.tags.some(tag => m.test(tag)));
   }, [q, summaries]);
 
   const close = useCallback(() => { setOpen(false); setQ(''); }, []);
@@ -342,7 +354,7 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
   const create = () => {
     const name = q.trim();
     const made = worklistStore.createWorklist(name || undefined);
-    if (!made) { boardStore.addToast('Could not create worklist.', 'error'); return; }
+    if (!made) { boardStore.addToast(t('worklist.toast.createFailed', 'Could not create worklist.'), 'error'); return; }
     if (!name) onCreated(made.id);   // no name typed → open the header in edit
     close();
   };
@@ -354,12 +366,12 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
         className="wl-find"
         data-testid="worklist-find"
         onClick={() => setOpen(true)}
-        title="Find or switch worklist"
+        title={t('worklist.finder.title', 'Find or switch worklist')}
       >
         <IconSearch size={13} stroke={1.9} />
-        <span className="cur">{active ? active.name : 'All worklists'}</span>
+        <span className="cur">{active ? active.name : t('worklist.finder.allWorklists', 'All worklists')}</span>
         {active && <span className="n">{active.parts + active.nets}</span>}
-        <span className="more">{summaries.length > (active ? 1 : 0) ? `search ${summaries.length}` : ''}</span>
+        <span className="more">{summaries.length > (active ? 1 : 0) ? t('worklist.finder.searchCount', 'search {n}', { n: summaries.length }) : ''}</span>
       </button>
     );
   }
@@ -372,7 +384,7 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
           ref={inputRef}
           className="wl-find-input"
           data-testid="worklist-find-input"
-          placeholder="Search worklists — name, board or tag"
+          placeholder={t('worklist.finder.placeholder', 'Search worklists — name, board or tag')}
           value={q}
           onChange={e => setQ(e.target.value)}
           onKeyDown={e => {
@@ -382,7 +394,7 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
         />
       </div>
       <div className="wl-results" data-testid="worklist-results">
-        {hits.length === 0 && <div className="wl-nohit">{q.trim() ? `No worklist matches “${q.trim()}”.` : 'No worklists yet.'}</div>}
+        {hits.length === 0 && <div className="wl-nohit">{q.trim() ? t('worklist.finder.noMatch', 'No worklist matches “{query}”.', { query: q.trim() }) : t('worklist.finder.none', 'No worklists yet.')}</div>}
         {hits.map(h => (
           <button
             key={h.id}
@@ -400,15 +412,15 @@ function WorklistFinder({ summaries, loadedId, onCreated }: {
       <div className="wl-acts">
         <button type="button" className="wl-act" data-testid="worklist-new" onClick={create}>
           <IconPlus size={13} stroke={1.9} />
-          <span>{q.trim() ? `New worklist “${q.trim()}”` : 'New worklist'}</span>
+          <span>{q.trim() ? t('worklist.finder.newNamed', 'New worklist “{name}”', { name: q.trim() }) : t('worklist.action.newWorklist', 'New worklist')}</span>
         </button>
         <button type="button" className="wl-act" data-testid="worklist-paste"
-          onClick={() => { void importFromClipboard(); close(); }}>
-          <IconClipboardText size={13} stroke={1.9} />Paste a worklist
+          onClick={() => { void importFromClipboard(t); close(); }}>
+          <IconClipboardText size={13} stroke={1.9} />{t('worklist.finder.paste', 'Paste a worklist')}
         </button>
         <button type="button" className="wl-act link" data-testid="worklist-all"
           onClick={() => { showSidebarTab('tools'); setActiveTool('worklists'); close(); }}>
-          <IconList size={13} stroke={1.9} />All worklists…
+          <IconList size={13} stroke={1.9} />{t('worklist.finder.allLink', 'All worklists…')}
         </button>
       </div>
     </div>
@@ -431,14 +443,15 @@ const worklistScrollTop = new Map<string, number>();
 function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
   renameOnMount: boolean; onRenameHandled: () => void;
 }) {
+  const t = useT();
   const { activeWorklist } = useWorklist();
   const { connectionHighlight, activeTabId, tabs } = useBoardStore();
   // Which board the worklist is attributed to, and whether that is this one.
-  const tab = tabs.find(t => t.id === activeTabId) ?? null;
+  const tab = tabs.find(bt => bt.id === activeTabId) ?? null;
   const here = tab ? defaultBoardName(tab.fileName, obdBoardNumberFor(tab)) : '';
   const foreign = !!activeWorklist && !!here && !looseTextMatch(activeWorklist.board, here)
     && !looseTextMatch(activeWorklist.board, tab?.fileName ?? '');
-  const otherTabs = activeWorklist ? worklistStore.tabsShowing(activeWorklist.id).filter(t => t !== activeTabId) : [];
+  const otherTabs = activeWorklist ? worklistStore.tabsShowing(activeWorklist.id).filter(tabId => tabId !== activeTabId) : [];
   const listRef = useRef<HTMLDivElement>(null);
   const [renaming, setRenaming] = useState(renameOnMount);
   const [renameDraft, setRenameDraft] = useState(activeWorklist?.name ?? '');
@@ -511,7 +524,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
   const onCopyAll = () => {
     const text = worklistStore.formatWorklistForClipboard(activeWorklist.id);
     if (!text) return;
-    void copyToClipboard(text, `Copied ${entryCount} row${entryCount === 1 ? '' : 's'}`);
+    void copyToClipboard(text, t('worklist.toast.copied', '{n, plural, one {Copied # row} other {Copied # rows}}', { n: entryCount }));
   };
 
   return (
@@ -531,19 +544,19 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
             }}
           />
         ) : (
-          <button type="button" className="wl-name" onClick={startRename} title="Click to rename">
+          <button type="button" className="wl-name" onClick={startRename} title={t('worklist.active.renameHint', 'Click to rename')}>
             {activeWorklist.name}
           </button>
         )}
         {stepKeys.length > 0 && (
-          <div className="wl-step" role="group" aria-label="Step through the worklist">
+          <div className="wl-step" role="group" aria-label={t('worklist.active.stepAriaLabel', 'Step through the worklist')}>
             <button
               type="button"
               className="wl-icon-btn"
               data-testid="worklist-prev"
               onClick={() => step(-1)}
               disabled={stepAt === 0}
-              title="Previous row"
+              title={t('worklist.active.prevRow', 'Previous row')}
             >
               <IconChevronLeft size={15} stroke={2} />
             </button>
@@ -556,7 +569,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
               data-testid="worklist-next"
               onClick={() => step(1)}
               disabled={stepAt === stepKeys.length - 1}
-              title={stepAt < 0 ? 'Start at the first row' : 'Next row'}
+              title={stepAt < 0 ? t('worklist.active.startFirstRow', 'Start at the first row') : t('worklist.active.nextRow', 'Next row')}
             >
               <IconChevronRight size={15} stroke={2} />
             </button>
@@ -570,10 +583,10 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
           disabled={entryCount === 0}
           aria-pressed={connectionHighlight}
           title={connectionHighlight
-            ? 'Highlight ON — click to hide worklist outlines and shared-net glow'
-            : 'Show this worklist on the board (mark colours) and glow the nets its parts share.'}
+            ? t('worklist.active.highlightOnHint', 'Highlight ON — click to hide worklist outlines and shared-net glow')
+            : t('worklist.active.highlightOffHint', 'Show this worklist on the board (mark colours) and glow the nets its parts share.')}
         >
-          <IconSparkles size={13} stroke={1.9} />Highlight
+          <IconSparkles size={13} stroke={1.9} />{t('worklist.active.highlight', 'Highlight')}
         </button>
         <button
           type="button"
@@ -581,7 +594,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
           data-testid="worklist-menu-btn"
           aria-haspopup="menu"
           aria-expanded={!!menu}
-          title="More"
+          title={t('worklist.active.moreTitle', 'More')}
           onClick={e => {
             const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
             setMenu(menu ? null : { x: r.right - 176, y: r.bottom + 4 });
@@ -594,34 +607,34 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
             x={menu.x}
             y={menu.y}
             onClose={() => setMenu(null)}
-            ariaLabel="Worklist actions"
+            ariaLabel={t('worklist.active.menuAriaLabel', 'Worklist actions')}
             testId="worklist-menu"
             items={[
-              { label: 'Rename', testId: 'worklist-menu-rename', onSelect: startRename },
-              { label: 'Copy to clipboard', testId: 'worklist-menu-copy', onSelect: onCopyAll },
-              { label: ticketOpen ? 'Hide ticket note' : 'Ticket note…', onSelect: () => setTicketOpen(x => !x) },
+              { label: t('worklist.menu.rename', 'Rename'), testId: 'worklist-menu-rename', onSelect: startRename },
+              { label: t('worklist.menu.copy', 'Copy to clipboard'), testId: 'worklist-menu-copy', onSelect: onCopyAll },
+              { label: ticketOpen ? t('worklist.menu.hideTicket', 'Hide ticket note') : t('worklist.menu.ticketNote', 'Ticket note…'), onSelect: () => setTicketOpen(x => !x) },
               { kind: 'sep' },
-              ...(foreign ? [{ label: `Attribute to this board (${here})`, testId: 'worklist-menu-attribute',
+              ...(foreign ? [{ label: t('worklist.menu.attribute', 'Attribute to this board ({board})', { board: here }), testId: 'worklist-menu-attribute',
                   onSelect: () => worklistStore.attributeToActiveBoard(activeWorklist.id) }] : []),
-              { label: 'Duplicate', testId: 'worklist-menu-duplicate', onSelect: () => {
+              { label: t('worklist.menu.duplicate', 'Duplicate'), testId: 'worklist-menu-duplicate', onSelect: () => {
                   const d = worklistStore.duplicateWorklist(activeWorklist.id);
-                  if (d) { worklistStore.loadOnTab(boardStore.activeTabId, d.id); boardStore.addToast(`Loaded “${d.name}”.`, 'info'); }
+                  if (d) { worklistStore.loadOnTab(boardStore.activeTabId, d.id); boardStore.addToast(t('worklist.toast.loaded', 'Loaded “{name}”.', { name: d.name }), 'info'); }
                 } },
-              { label: 'Close on this board', testId: 'worklist-menu-unload',
+              { label: t('worklist.menu.closeOnBoard', 'Close on this board'), testId: 'worklist-menu-unload',
                 onSelect: () => worklistStore.loadOnTab(boardStore.activeTabId, null) },
-              { label: 'Edit in Tools ▸ Worklists', onSelect: () => { showSidebarTab('tools'); setActiveTool('worklists'); } },
+              { label: t('worklist.menu.editInTools', 'Edit in Tools ▸ Worklists'), onSelect: () => { showSidebarTab('tools'); setActiveTool('worklists'); } },
               { kind: 'sep' },
-              { label: 'Clear all entries', testId: 'worklist-menu-wipe', onSelect: () => setConfirm('wipe') },
-              { label: 'Delete worklist', testId: 'worklist-menu-delete', onSelect: () => setConfirm('delete') },
+              { label: t('worklist.menu.clearAll', 'Clear all entries'), testId: 'worklist-menu-wipe', onSelect: () => setConfirm('wipe') },
+              { label: t('worklist.menu.deleteWorklist', 'Delete worklist'), testId: 'worklist-menu-delete', onSelect: () => setConfirm('delete') },
             ]}
           />
         )}
       </header>
       <div className={`wl-origin${foreign ? ' foreign' : ''}`} data-testid="worklist-origin">
-        <span translate="no">{activeWorklist.board || 'No board name'}</span>
-        {foreign && <span className="note"> · another board's worklist, shown here for this session</span>}
-        {otherTabs.length > 0 && <span className="note">{` · also open on ${otherTabs.length} other tab${otherTabs.length === 1 ? '' : 's'}`}</span>}
-        {activeWorklist.tags.length > 0 && <span className="tags">{activeWorklist.tags.map(t => <span key={t} className="wl-tag" translate="no">{t}</span>)}</span>}
+        <span translate="no">{activeWorklist.board || t('worklist.active.noBoardName', 'No board name')}</span>
+        {foreign && <span className="note">{t('worklist.active.foreignNote', " · another board's worklist, shown here for this session")}</span>}
+        {otherTabs.length > 0 && <span className="note">{t('worklist.active.otherTabs', ' · also open on {n, plural, one {# other tab} other {# other tabs}}', { n: otherTabs.length })}</span>}
+        {activeWorklist.tags.length > 0 && <span className="tags">{activeWorklist.tags.map(tag => <span key={tag} className="wl-tag" translate="no">{tag}</span>)}</span>}
       </div>
 
       {/* Asked here, not through a browser confirm, so the question sits with
@@ -630,10 +643,13 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
         <div className="wl-confirm" data-testid="worklist-confirm" role="alertdialog">
           <span className="q">
             {confirm === 'wipe'
-              ? `Clear all ${entryCount + netCount} entries from “${activeWorklist.name}”?`
-              : `Delete “${activeWorklist.name}”? This cannot be undone.${otherTabs.length ? ` It is also open on ${otherTabs.length} other board tab${otherTabs.length === 1 ? '' : 's'}.` : ''}`}
+              ? t('worklist.confirm.wipeQuestion', 'Clear all {count} entries from “{name}”?', { count: entryCount + netCount, name: activeWorklist.name })
+              : t('worklist.confirm.deleteQuestion', 'Delete “{name}”? This cannot be undone.{otherTabsNote}', {
+                  name: activeWorklist.name,
+                  otherTabsNote: otherTabs.length ? t('worklist.confirm.deleteOtherTabs', ' It is also open on {n, plural, one {# other board tab} other {# other board tabs}}.', { n: otherTabs.length }) : '',
+                })}
           </span>
-          <button type="button" onClick={() => setConfirm(null)} data-testid="worklist-confirm-no">Cancel</button>
+          <button type="button" onClick={() => setConfirm(null)} data-testid="worklist-confirm-no">{t('worklist.action.cancel', 'Cancel')}</button>
           <button
             type="button"
             className="go"
@@ -643,7 +659,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
               else worklistStore.deleteWorklist(activeWorklist.id);
               setConfirm(null);
             }}
-          >{confirm === 'wipe' ? 'Clear' : 'Delete'}</button>
+          >{confirm === 'wipe' ? t('worklist.action.clear', 'Clear') : t('worklist.action.delete', 'Delete')}</button>
         </div>
       )}
 
@@ -653,20 +669,20 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
           className="wl-ticket-toggle"
           data-testid="worklist-ticket-toggle"
           onClick={() => setTicketOpen(x => !x)}
-          title={ticketOpen ? 'Collapse ticket note' : 'Expand ticket note'}
+          title={ticketOpen ? t('worklist.ticket.collapseHint', 'Collapse ticket note') : t('worklist.ticket.expandHint', 'Expand ticket note')}
         >
           {ticketOpen ? <IconChevronDown size={12} stroke={2} /> : <IconChevronRight size={12} stroke={2} />}
-          <b>Ticket note</b>
+          <b>{t('worklist.ticket.label', 'Ticket note')}</b>
           {!ticketOpen && (ticketDraft.trim()
             ? <span className="wl-ticket-peek">{peek(ticketDraft.split('\n', 1)[0].trim(), 60)}</span>
-            : <span className="wl-ticket-peek">(empty)</span>)}
+            : <span className="wl-ticket-peek">{t('worklist.ticket.emptyPeek', '(empty)')}</span>)}
         </button>
         {ticketOpen && (
           <textarea
             className="wl-ticket-area"
             data-testid="worklist-ticket-area"
             value={ticketDraft}
-            placeholder="General note for this worklist / ticket. Saved when you click out."
+            placeholder={t('worklist.ticket.placeholder', 'General note for this worklist / ticket. Saved when you click out.')}
             onChange={e => setTicketDraft(e.target.value)}
             onBlur={() => {
               if ((activeWorklist.note ?? '') !== ticketDraft) worklistStore.setWorklistNote(activeWorklist.id, ticketDraft);
@@ -682,7 +698,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
         onScroll={e => worklistScrollTop.set(activeWorklist.id, e.currentTarget.scrollTop)}
       >
         {entryCount === 0 && netCount === 0 && (
-          <div className="wl-empty">Empty. Shift-click parts on the board, or hit the pin button in the Search tab.</div>
+          <div className="wl-empty">{t('worklist.active.emptyHint', 'Empty. Shift-click parts on the board, or hit the pin button in the Search tab.')}</div>
         )}
         {activeWorklist.entries.map(entry => (
           <WorklistRow
@@ -694,7 +710,7 @@ function ActiveWorklistView({ renameOnMount, onRenameHandled }: {
             onSelect={() => setSelected('p:' + entry.refdes)}
           />
         ))}
-        {netCount > 0 && entryCount > 0 && <div className="wl-sec">Nets</div>}
+        {netCount > 0 && entryCount > 0 && <div className="wl-sec">{t('worklist.active.netsHeader', 'Nets')}</div>}
         {activeWorklist.netEntries?.map(entry => (
           <WorklistRow
             key={'net:' + entry.netName}
@@ -733,6 +749,7 @@ interface RowProps {
 }
 
 export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, onSelect, boardless }: RowProps) {
+  const t = useT();
   const isNet = kind === 'net';
   const name = isNet ? netEntry!.netName : partEntry!.refdes;
   const mark = isNet ? netEntry!.mark : partEntry!.mark;
@@ -751,7 +768,7 @@ export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, o
 
   const markColor = isNet ? NET_MARK_BTN_COLOR[mark as NetWorklistMark] : MARK_BTN_COLOR[mark as WorklistMark];
   const MarkIcon = isNet ? NET_MARK_ICON[mark as NetWorklistMark] : MARK_ICON[mark as WorklistMark];
-  const markTitle = isNet ? NET_MARK_TITLE[mark as NetWorklistMark] : MARK_TITLE[mark as WorklistMark];
+  const markTitle = t(isNet ? NET_MARK_TITLE[mark as NetWorklistMark] : MARK_TITLE[mark as WorklistMark]);
 
   const onFocus = () => {
     onSelect();
@@ -770,7 +787,7 @@ export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, o
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const color = isNet ? NET_MARK_BTN_COLOR[updated as NetWorklistMark] : MARK_BTN_COLOR[updated as WorklistMark];
     setFlash({
-      label: isNet ? NET_MARK_SHORT_LABEL[updated as NetWorklistMark] : MARK_SHORT_LABEL[updated as WorklistMark],
+      label: t(isNet ? NET_MARK_SHORT_LABEL[updated as NetWorklistMark] : MARK_SHORT_LABEL[updated as WorklistMark]),
       color: updated === 'none' ? 'var(--bg-tertiary)' : color,
       x: r.left + r.width / 2,
       y: r.bottom + 4,
@@ -799,8 +816,8 @@ export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, o
 
   const FlagIcon = isNet ? IconBolt : IconDroplet;
   const flagTitle = isNet
-    ? (flagOn ? 'Surge / over-current flagged. Click to clear.' : 'Mark as surge / over-current.')
-    : (flagOn ? 'Water damage flagged. Click to clear.' : 'Mark as water-damaged.');
+    ? (flagOn ? t('worklist.row.surgeOnHint', 'Surge / over-current flagged. Click to clear.') : t('worklist.row.surgeOffHint', 'Mark as surge / over-current.'))
+    : (flagOn ? t('worklist.row.waterOnHint', 'Water damage flagged. Click to clear.') : t('worklist.row.waterOffHint', 'Mark as water-damaged.'));
 
   return (
     <div
@@ -838,18 +855,18 @@ export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, o
         </button>
         <span className="wl-ref">
           <span translate="no">{name}</span>
-          {unresolved && <span className="missing">(not on this board)</span>}
+          {unresolved && <span className="missing">{t('worklist.row.notOnBoard', '(not on this board)')}</span>}
         </span>
         <button
           type="button"
           className="wl-note-btn"
           onClick={e => { e.stopPropagation(); setExpanded(x => !x); }}
-          title={expanded ? 'Collapse note' : 'Expand note'}
+          title={expanded ? t('worklist.row.collapseNoteHint', 'Collapse note') : t('worklist.row.expandNoteHint', 'Expand note')}
         >
           {expanded ? <IconChevronDown size={12} stroke={2} /> : <IconChevronRight size={12} stroke={2} />}
           {note && !expanded && <span className="wl-note-peek">{peek(note, 14)}</span>}
         </button>
-        <button type="button" className="wl-x" onClick={onRemove} title="Remove from worklist">
+        <button type="button" className="wl-x" onClick={onRemove} title={t('worklist.row.removeHint', 'Remove from worklist')}>
           <IconX size={13} stroke={2} />
         </button>
       </div>
@@ -857,7 +874,7 @@ export function WorklistRow({ kind, worklistId, partEntry, netEntry, selected, o
         <textarea
           className="wl-note-area"
           value={noteDraft}
-          placeholder="Note (saved when you click out)"
+          placeholder={t('worklist.row.notePlaceholder', 'Note (saved when you click out)')}
           onChange={e => setNoteDraft(e.target.value)}
           onBlur={onCommitNote}
         />
@@ -912,6 +929,7 @@ function NetReadings({ worklistId, entry, open }: {
 function NetMeasSlot({ worklistId, netName, kind, m }: {
   worklistId: string; netName: string; kind: NetMeasurement['kind']; m: NetMeasurement | undefined;
 }) {
+  const t = useT();
   const [val, setVal] = useState(m?.value ?? '');
   // Reflect external changes (agent records a value, another tab edits, clear).
   // Legitimate "subscribe to an external prop change" — the same case the
@@ -933,7 +951,9 @@ function NetMeasSlot({ worklistId, netName, kind, m }: {
       <span
         className="wl-chip"
         data-testid={`net-meas-chip-${kind}`}
-        title={requested ? `Agent requested ${kind}${m?.prompt ? `: ${m.prompt}` : ''}` : `Record ${kind}`}
+        title={requested
+          ? t('worklist.meas.agentRequested', 'Agent requested {kind}{promptPart}', { kind, promptPart: m?.prompt ? t('worklist.meas.promptSuffix', ': {prompt}', { prompt: m.prompt }) : '' })
+          : t('worklist.meas.record', 'Record {kind}', { kind })}
       >
         <MeasLabel k={kind} />
       </span>
@@ -941,7 +961,7 @@ function NetMeasSlot({ worklistId, netName, kind, m }: {
         className={`wl-in${requested ? ' req' : ''}`}
         data-testid={`net-meas-input-${kind}`}
         value={val}
-        placeholder={requested && m?.expected ? `exp ${m.expected}` : '—'}
+        placeholder={requested && m?.expected ? t('worklist.meas.expected', 'exp {value}', { value: m.expected }) : '—'}
         onChange={e => setVal(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
         onBlur={commit}
@@ -955,6 +975,7 @@ function NetMeasSlot({ worklistId, netName, kind, m }: {
 // Shown when the MCP server is connected, or whenever the worklist already
 // carries relay messages, so a transcript stays visible once started.
 function AiWorklistSection({ worklist }: { worklist: Worklist }) {
+  const t = useT();
   const [connected, setConnected] = useState(false);
   useEffect(() => {
     let live = true;
@@ -963,8 +984,8 @@ function AiWorklistSection({ worklist }: { worklist: Worklist }) {
       .then(s => { if (live) setConnected(!!s?.enabled); })
       .catch(() => { if (live) setConnected(false); });
     probe();
-    const t = setInterval(probe, 5000);
-    return () => { live = false; clearInterval(t); };
+    const timer = setInterval(probe, 5000);
+    return () => { live = false; clearInterval(timer); };
   }, []);
 
   const messages = worklist.messages ?? [];
@@ -973,16 +994,16 @@ function AiWorklistSection({ worklist }: { worklist: Worklist }) {
   return (
     <div className="wl-ai">
       <div className="wl-ai-head">
-        <IconSparkles size={13} /> AI relay{connected ? '' : ' (MCP offline)'}
+        <IconSparkles size={13} /> {t('worklist.ai.title', 'AI relay')}{connected ? '' : t('worklist.ai.offline', ' (MCP offline)')}
       </div>
       {messages.length > 0 && (
         <div className="wl-ai-log">
-          {messages.map(msg => (
-            <div key={msg.id} className="wl-ai-msg">
-              <span className={`wl-ai-who ${msg.role === 'agent' ? 'agent' : 'user'}`}>
-                {msg.role === 'agent' ? 'AI' : 'You'}:
+          {messages.map(message => (
+            <div key={message.id} className="wl-ai-msg">
+              <span className={`wl-ai-who ${message.role === 'agent' ? 'agent' : 'user'}`}>
+                {message.role === 'agent' ? t('worklist.ai.roleAgent', 'AI') : t('worklist.ai.roleUser', 'You')}:
               </span>{' '}
-              <span style={{ fontSize: 11 }}><NoteBody body={msg.text} board={boardStore.board} /></span>
+              <span style={{ fontSize: 11 }}><NoteBody body={message.text} board={boardStore.board} /></span>
             </div>
           ))}
         </div>
@@ -993,11 +1014,12 @@ function AiWorklistSection({ worklist }: { worklist: Worklist }) {
 }
 
 function AiPromptBox({ disabled }: { disabled: boolean }) {
+  const t = useT();
   const [text, setText] = useState('');
   const send = () => {
-    const t = text.trim();
-    if (!t) return;
-    worklistStore.addMessage('user', t);
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    worklistStore.addMessage('user', trimmed);
     setText('');
   };
   return (
@@ -1007,9 +1029,9 @@ function AiPromptBox({ disabled }: { disabled: boolean }) {
         value={text}
         onChange={e => setText(e.target.value)}
         onKeyDown={e => e.key === 'Enter' && send()}
-        placeholder={disabled ? 'Connect an MCP agent to chat…' : 'Message the agent (it reads this)…'}
+        placeholder={disabled ? t('worklist.ai.placeholderDisabled', 'Connect an MCP agent to chat…') : t('worklist.ai.placeholderEnabled', 'Message the agent (it reads this)…')}
       />
-      <button className="wl-ai-send" onClick={send} disabled={!text.trim()}>Send</button>
+      <button className="wl-ai-send" onClick={send} disabled={!text.trim()}>{t('worklist.ai.send', 'Send')}</button>
     </div>
   );
 }

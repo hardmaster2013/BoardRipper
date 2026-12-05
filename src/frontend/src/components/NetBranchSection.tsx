@@ -52,6 +52,7 @@ import { boardStore } from '../store/board-store';
 import type { ObdNet } from '../store/obd-store';
 import { formatDiode } from '../store/diode-readings';
 import { ObdCell } from './ObdCell';
+import { useT } from '../i18n/react';
 
 /** Rows rendered before the overflow line kicks in. Ground/power rails can
  *  carry thousands of parts; the list stays usable and the user opts in to
@@ -81,6 +82,7 @@ interface BranchRow {
 }
 
 export function NetBranchSection({ board, net, selection, obd }: NetBranchSectionProps) {
+  const t = useT();
   const [expanded, setExpanded] = useState<ReadonlySet<number>>(() => new Set());
   /** Past the first NET_TREE_PREVIEW_ROWS. */
   const [showMore, setShowMore] = useState(false);
@@ -141,7 +143,7 @@ export function NetBranchSection({ board, net, selection, obd }: NetBranchSectio
                 data-testid="net-branch-more"
                 onClick={() => setShowMore(true)}
               >
-                + {hiddenByPreview} more
+                {t('netBranch.more', '+ {n} more', { n: hiddenByPreview })}
               </button>
             </div>
           )}
@@ -149,9 +151,9 @@ export function NetBranchSection({ board, net, selection, obd }: NetBranchSectio
           {/* Stage 2: past ROW_CAP, ask again — this is rail territory. */}
           {hiddenByCap > 0 && (
             <div className="net-branch-overflow">
-              Showing {shown.length} of {rows.length} —{' '}
+              {t('netBranch.overflow.showing', 'Showing {shown} of {total} —', { shown: shown.length, total: rows.length })}{' '}
               <button type="button" className="net-branch-showall" onClick={() => setShowAll(true)}>
-                show all
+                {t('netBranch.overflow.showAll', 'show all')}
               </button>
             </div>
           )}
@@ -184,6 +186,7 @@ function BranchItem({
   onPreview: () => void;
   onPromote: () => void;
 }) {
+  const t = useT();
   const { part, netPinIndices, netPinLabel } = row;
   return (
     <div className={`net-branch-item ${isLast ? 'net-branch-item--last' : ''}`}>
@@ -193,7 +196,7 @@ function BranchItem({
         data-refdes={part.name}
         onClick={onPreview}
         onDoubleClick={onPromote}
-        title={`${part.name} — click to show it on the board, double-click to inspect it`}
+        title={t('netBranch.row.title', '{name} — click to show it on the board, double-click to inspect it', { name: part.name })}
       >
         <button
           type="button"
@@ -209,14 +212,16 @@ function BranchItem({
           // Suppressed so a fast double-click on the chevron can't fall through
           // to promote — the chevron's contract is "changes nothing else".
           onDoubleClick={(e) => e.stopPropagation()}
-          title={isExpanded ? `Collapse ${part.name} details` : `Show ${part.name} details (keeps the current selection)`}
+          title={isExpanded
+            ? t('netBranch.chevron.collapseTitle', 'Collapse {name} details', { name: part.name })
+            : t('netBranch.chevron.expandTitle', 'Show {name} details (keeps the current selection)', { name: part.name })}
         >
           {isExpanded ? <IconChevronDown size={16} /> : <IconChevronRight size={16} />}
         </button>
         <span className="net-branch-refdes" translate="no">{part.name}</span>
         <span className={`badge badge-${part.side}`}>{part.side}</span>
         <span className="net-branch-pins">
-          <span>{netPinIndices.length === 1 ? 'pin ' : 'pins '}</span>
+          <span>{t('netBranch.pinLabel', '{n, plural, one {pin} other {pins}}', { n: netPinIndices.length }) + ' '}</span>
           <span className="net-branch-pin-ids" translate="no">{netPinLabel}</span>
         </span>
       </div>
@@ -243,6 +248,7 @@ function BranchDetail({
   obd: { hasData: boolean; lookup: (netName: string) => ObdNet[] };
   netPinIndices: number[];
 }) {
+  const t = useT();
   const onNet = useMemo(() => new Set(netPinIndices), [netPinIndices]);
   const meta = part.meta;
   const metaBits: string[] = [];
@@ -262,10 +268,10 @@ function BranchDetail({
         <thead>
           <tr>
             <th>#</th>
-            <th>Name</th>
-            <th>Net</th>
-            {board.diodeReference && <th title="diode-mode reference reading baked into the board file (volts)">Diode</th>}
-            {obd.hasData && <th title="diode / V / Ω from OpenBoardData">OBD</th>}
+            <th>{t('netBranch.table.name', 'Name')}</th>
+            <th>{t('netBranch.table.net', 'Net')}</th>
+            {board.diodeReference && <th title={t('netBranch.table.diodeTitle', 'diode-mode reference reading baked into the board file (volts)')}>{t('netBranch.table.diode', 'Diode')}</th>}
+            {obd.hasData && <th title={t('netBranch.table.obdTitle', 'diode / V / Ω from OpenBoardData')}>OBD</th>}
           </tr>
         </thead>
         <tbody>
@@ -279,7 +285,7 @@ function BranchDetail({
                   e.stopPropagation();
                   if (pin.net) boardStore.highlightNet(pin.net === net ? null : pin.net);
                 }}
-                title={pin.net ? `Highlight ${pin.net}` : undefined}
+                title={pin.net ? t('netBranch.pin.highlightTitle', 'Highlight {net}', { net: pin.net }) : undefined}
               >
                 {pin.net}
               </td>

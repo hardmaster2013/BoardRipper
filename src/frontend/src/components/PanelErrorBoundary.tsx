@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { log } from '../store/log-store';
+import { useT } from '../i18n/react';
 
 interface PanelErrorBoundaryProps {
   /** Human label used in the fallback + the log line (e.g. the panel name). */
@@ -9,6 +10,23 @@ interface PanelErrorBoundaryProps {
 
 interface PanelErrorBoundaryState {
   error: Error | null;
+}
+
+/** The crashed-panel fallback — a function component so it can call
+ *  `useT()`; the boundary itself is a class and cannot use hooks. */
+function PanelErrorFallback({ label, message, onReset }: { label?: string; message: string; onReset: () => void }) {
+  const t = useT();
+  return (
+    <div className="panel-error-boundary" data-testid="panel-error-boundary">
+      <div className="panel-error-title">{t('panelError.title', 'This panel crashed')}</div>
+      <div className="panel-error-message">
+        {`${label ? `${label}: ` : ''}${message || t('panelError.fallbackMessage', 'An unexpected error occurred while rendering this panel.')}`}
+      </div>
+      <button className="panel-error-reset" onClick={onReset}>
+        {t('panelError.reloadButton', 'Reload panel')}
+      </button>
+    </div>
+  );
 }
 
 /**
@@ -46,15 +64,11 @@ export class PanelErrorBoundary extends Component<
   render(): ReactNode {
     if (this.state.error) {
       return (
-        <div className="panel-error-boundary" data-testid="panel-error-boundary">
-          <div className="panel-error-title">This panel crashed</div>
-          <div className="panel-error-message">
-            {`${this.props.label ? `${this.props.label}: ` : ''}${this.state.error.message || 'An unexpected error occurred while rendering this panel.'}`}
-          </div>
-          <button className="panel-error-reset" onClick={this.reset}>
-            Reload panel
-          </button>
-        </div>
+        <PanelErrorFallback
+          label={this.props.label}
+          message={this.state.error.message}
+          onReset={this.reset}
+        />
       );
     }
     return this.props.children;

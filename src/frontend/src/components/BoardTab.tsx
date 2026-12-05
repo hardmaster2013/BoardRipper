@@ -5,6 +5,7 @@ import { boardStore } from '../store/board-store';
 import { databankStore } from '../store/databank-store';
 import { pdfStore } from '../store/pdf-store';
 import { BindLink } from './BindLink';
+import { useT } from '../i18n/react';
 
 /** Subscribes to dockview title changes via useSyncExternalStore — avoids the
  *  effect-setState race that dockview's own useTitle has (also avoids the
@@ -36,6 +37,7 @@ function getPdfNamesSnapshot(): string[] {
  * the only entry point was the PDF toolbar.
  */
 export function BoardTab(props: IDockviewPanelHeaderProps<{ boardTabId?: number }>) {
+  const t = useT();
   const { api, params } = props;
   const title = useTitle(api);
   const { tabs } = useBoardStore();
@@ -45,7 +47,7 @@ export function BoardTab(props: IDockviewPanelHeaderProps<{ boardTabId?: number 
   );
 
   const tabId = params.boardTabId;
-  const tab = tabId != null ? tabs.find(t => t.id === tabId) : null;
+  const tab = tabId != null ? tabs.find(tb => tb.id === tabId) : null;
   const linkedPdfs = tab?.pdfFileNames ?? [];
   const linkedCount = linkedPdfs.length;
 
@@ -111,11 +113,11 @@ export function BoardTab(props: IDockviewPanelHeaderProps<{ boardTabId?: number 
             boundNames={linkedPdfs}
             options={pdfNames}
             onToggle={handleToggle}
-            primaryLabel="Linked PDFs"
+            primaryLabel={t('boardTab.bindLink.primaryLabel', 'Linked PDFs')}
             fixedDropdown
             title={linkedCount > 0
-              ? `Linked PDFs: ${linkedPdfs.join(', ')} — click to manage`
-              : 'Link a PDF to this board'}
+              ? t('boardTab.bindLink.titleLinked', 'Linked PDFs: {names} — click to manage', { names: linkedPdfs.join(', ') })
+              : t('boardTab.bindLink.titleUnlinked', 'Link a PDF to this board')}
           />
         </span>
       )}

@@ -22,6 +22,7 @@ import {
 } from '../store/librarysync-store';
 import { updateStore } from '../store/update-store';
 import { StandaloneCollapsibleSection } from './settings/StandaloneCollapsibleSection';
+import { useT } from '../i18n/react';
 
 // ---- Helpers ----------------------------------------------------------------
 
@@ -32,9 +33,9 @@ function fmtBytes(n?: number): string {
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
   return `${v.toFixed(i ? 1 : 0)} ${u[i]}`;
 }
-function fmtTime(t?: string | number): string {
-  if (t === undefined || t === null || t === '') return '—';
-  const d = typeof t === 'number' ? new Date(t) : new Date(t);
+function fmtTime(time?: string | number): string {
+  if (time === undefined || time === null || time === '') return '—';
+  const d = typeof time === 'number' ? new Date(time) : new Date(time);
   return isNaN(d.getTime()) ? '—' : d.toLocaleString();
 }
 function fmtNum(n?: number): string {
@@ -44,6 +45,7 @@ function fmtNum(n?: number): string {
 // ---- Public component -------------------------------------------------------
 
 export function LibrarySyncSection() {
+  const t = useT();
   const { backendAvailable } = useDatabank();
   const { config, configLoaded } = useLibrarySync();
   // WebDAV library sync is a NAS-hosting concern, excluded from desktop
@@ -51,9 +53,9 @@ export function LibrarySyncSection() {
   if (isElectron()) return null;
   if (!backendAvailable) {
     return (
-      <StandaloneCollapsibleSection title="Library Sync" defaultOpen={false} storageKey="library-sync" searchSectionId="library-sync">
+      <StandaloneCollapsibleSection title={t('librarySync.title', 'Library Sync')} defaultOpen={false} storageKey="library-sync" searchSectionId="library-sync">
         <div className="color-rule-hint">
-          Library sync needs the backend — it will be configurable once the server is reachable.
+          {t('librarySync.backendUnavailable.body', 'Library sync needs the backend — it will be configurable once the server is reachable.')}
         </div>
       </StandaloneCollapsibleSection>
     );
@@ -61,9 +63,11 @@ export function LibrarySyncSection() {
 
   // WebDAV mirroring is a niche power feature — collapsed by default, with
   // the configured state summarised in the header so it's collapsed ≠ hidden.
-  const summary = !configLoaded ? undefined : config.enabled ? `on · ${config.schedule}` : 'off';
+  const summary = !configLoaded ? undefined : config.enabled
+    ? t('librarySync.config.summaryOn', 'on · {schedule}', { schedule: config.schedule })
+    : t('librarySync.config.summaryOff', 'off');
   return (
-    <StandaloneCollapsibleSection title="Library Sync" defaultOpen={false} summary={summary}
+    <StandaloneCollapsibleSection title={t('librarySync.title', 'Library Sync')} defaultOpen={false} summary={summary}
       storageKey="library-sync" searchSectionId="library-sync">
       <SyncConfigCard />
       <SyncProgressCard />
@@ -76,6 +80,7 @@ export function LibrarySyncSection() {
 // ---- 1. Config card ---------------------------------------------------------
 
 function SyncConfigCard() {
+  const t = useT();
   const { config, configLoaded, status } = useLibrarySync();
   const [draft, setDraft] = useState(() => ({
     enabled: config.enabled,
@@ -156,45 +161,45 @@ function SyncConfigCard() {
   };
 
   const onTest = async () => {
-    setTestResult('Testing…');
+    setTestResult(t('librarySync.config.testing', 'Testing…'));
     try {
       // Save first if there are unsaved changes — test uses persisted creds
       if (!pristine) await onSave();
       const r = await librarySyncStore.testConnection();
-      setTestResult(r.ok ? `OK — manifest is ${fmtBytes(r.manifest_bytes)}` : `FAILED — ${r.message}`);
+      setTestResult(r.ok
+        ? t('librarySync.config.testOk', 'OK — manifest is {size}', { size: fmtBytes(r.manifest_bytes) })
+        : t('librarySync.config.testFailed', 'FAILED — {message}', { message: r.message }));
     } catch (e) {
-      setTestResult(`FAILED — ${e instanceof Error ? e.message : String(e)}`);
+      setTestResult(t('librarySync.config.testFailed', 'FAILED — {message}', { message: e instanceof Error ? e.message : String(e) }));
     }
   };
 
   const targetHint = useMemo(() => {
-    if (!draft.target) return { txt: 'Empty — falls back to library folder', kind: 'dim' as const };
-    if (tgtChecking) return { txt: 'Checking…', kind: 'dim' as const };
+    if (!draft.target) return { txt: t('librarySync.config.targetHintEmpty', 'Empty — falls back to library folder'), kind: 'dim' as const };
+    if (tgtChecking) return { txt: t('librarySync.config.targetHintChecking', 'Checking…'), kind: 'dim' as const };
     if (!tgtCheck) return { txt: '', kind: 'dim' as const };
-    if (!tgtCheck.exists) return { txt: 'Path does not exist', kind: 'err' as const };
-    if (!tgtCheck.is_dir) return { txt: 'Path is a file (need a directory)', kind: 'err' as const };
-    if (!tgtCheck.writable) return { txt: `Read-only — ${fmtBytes(tgtCheck.free_bytes)} free`, kind: 'warn' as const };
-    return { txt: `Writable · ${fmtBytes(tgtCheck.free_bytes)} free`, kind: 'ok' as const };
-  }, [draft.target, tgtCheck, tgtChecking]);
+    if (!tgtCheck.exists) return { txt: t('librarySync.config.targetHintNotExist', 'Path does not exist'), kind: 'err' as const };
+    if (!tgtCheck.is_dir) return { txt: t('librarySync.config.targetHintNotDir', 'Path is a file (need a directory)'), kind: 'err' as const };
+    if (!tgtCheck.writable) return { txt: t('librarySync.config.targetHintReadOnly', 'Read-only — {free} free', { free: fmtBytes(tgtCheck.free_bytes) }), kind: 'warn' as const };
+    return { txt: t('librarySync.config.targetHintWritable', 'Writable · {free} free', { free: fmtBytes(tgtCheck.free_bytes) }), kind: 'ok' as const };
+  }, [draft.target, tgtCheck, tgtChecking, t]);
 
   return (
     <div className="settings-section">
       <div className="settings-section-body">
-        <h3 style={{ margin: '0 0 4px' }}>Library Sync</h3>
+        <h3 style={{ margin: '0 0 4px' }}>{t('librarySync.title', 'Library Sync')}</h3>
         <p style={{ fontSize: 12, color: '#888', lineHeight: 1.4, margin: '0 0 12px' }}>
-          Pull schematic / boardview files from a remote WebDAV / CopyParty source into the library
-          folder. One-way only — by default no local files are deleted (toggle <em>strict mirror</em>
-          to change that).
+          {t('librarySync.config.descriptionPrefix', 'Pull schematic / boardview files from a remote WebDAV / CopyParty source into the library folder. One-way only — by default no local files are deleted (toggle')} <em>{t('librarySync.config.descriptionEm', 'strict mirror')}</em> {t('librarySync.config.descriptionSuffix', 'to change that).')}
         </p>
 
-        <Row label="Enabled">
+        <Row label={t('librarySync.config.enabledLabel', 'Enabled')}>
           <input type="checkbox"
             checked={draft.enabled}
             onChange={e => update('enabled', e.target.checked)}
             disabled={status.running} />
         </Row>
 
-        <Row label="Server URL">
+        <Row label={t('librarySync.config.serverUrlLabel', 'Server URL')}>
           <input type="text"
             className="settings-library-input"
             placeholder="https://example.com"
@@ -203,19 +208,19 @@ function SyncConfigCard() {
             spellCheck={false} autoComplete="off" />
         </Row>
 
-        <Row label="Username">
+        <Row label={t('librarySync.config.usernameLabel', 'Username')}>
           <input type="text"
             className="settings-library-input"
-            placeholder="(empty for anonymous)"
+            placeholder={t('librarySync.config.usernamePlaceholder', '(empty for anonymous)')}
             value={draft.user}
             onChange={e => update('user', e.target.value)}
             spellCheck={false} autoComplete="off" />
         </Row>
 
-        <Row label="Password">
+        <Row label={t('librarySync.config.passwordLabel', 'Password')}>
           <input type="password"
             className="settings-library-input"
-            placeholder={config.has_password ? '(stored — leave blank to keep)' : '(not set)'}
+            placeholder={config.has_password ? t('librarySync.config.passwordPlaceholderStored', '(stored — leave blank to keep)') : t('librarySync.config.passwordPlaceholderNotSet', '(not set)')}
             value={draft.password}
             onChange={e => { update('password', e.target.value); update('clearPassword', false); }}
             autoComplete="new-password" />
@@ -223,15 +228,15 @@ function SyncConfigCard() {
             <label style={{ marginLeft: 8, fontSize: 11, color: '#888' }}>
               <input type="checkbox" checked={draft.clearPassword}
                 onChange={e => { update('clearPassword', e.target.checked); if (e.target.checked) update('password', ''); }} />
-              {' '}clear stored
+              {' '}{t('librarySync.config.clearStoredLabel', 'clear stored')}
             </label>
           )}
         </Row>
 
-        <Row label="Target folder">
+        <Row label={t('librarySync.config.targetFolderLabel', 'Target folder')}>
           <input type="text"
             className="settings-library-input"
-            placeholder="(empty = use library folder)"
+            placeholder={t('librarySync.config.targetPlaceholder', '(empty = use library folder)')}
             value={draft.target}
             onChange={e => update('target', e.target.value)}
             spellCheck={false} autoComplete="off" />
@@ -242,37 +247,37 @@ function SyncConfigCard() {
           </span>
         </div>
 
-        <Row label="Schedule">
+        <Row label={t('librarySync.config.scheduleLabel', 'Schedule')}>
           <select value={draft.schedule}
             onChange={e => update('schedule', e.target.value as SyncSchedule)}>
-            <option value="off">off (manual only)</option>
-            <option value="daily">daily, 03:00 local</option>
-            <option value="weekly">weekly, Sunday 03:00 local</option>
-            <option value="monthly">monthly, 1st 03:00 local</option>
+            <option value="off">{t('librarySync.config.scheduleOff', 'off (manual only)')}</option>
+            <option value="daily">{t('librarySync.config.scheduleDaily', 'daily, 03:00 local')}</option>
+            <option value="weekly">{t('librarySync.config.scheduleWeekly', 'weekly, Sunday 03:00 local')}</option>
+            <option value="monthly">{t('librarySync.config.scheduleMonthly', 'monthly, 1st 03:00 local')}</option>
           </select>
         </Row>
 
-        <Row label="Strict mirror">
+        <Row label={t('librarySync.config.strictMirrorLabel', 'Strict mirror')}>
           <input type="checkbox"
             checked={draft.strict}
             onChange={e => update('strict', e.target.checked)}
             disabled={status.running} />
           <span style={{ marginLeft: 6, fontSize: 11, color: draft.strict ? '#c80' : '#888' }}>
-            {draft.strict ? 'WILL delete local files not on source' : 'never deletes (recommended)'}
+            {draft.strict ? t('librarySync.config.strictMirrorWarnOn', 'WILL delete local files not on source') : t('librarySync.config.strictMirrorWarnOff', 'never deletes (recommended)')}
           </span>
         </Row>
 
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
           <button onClick={onSave} disabled={saving || pristine}>
-            {saving ? 'Saving…' : pristine ? 'Saved' : 'Save'}
+            {saving ? t('librarySync.config.saving', 'Saving…') : pristine ? t('librarySync.config.saved', 'Saved') : t('librarySync.config.save', 'Save')}
           </button>
-          <button onClick={onTest} disabled={saving || !draft.url}>Test connection</button>
+          <button onClick={onTest} disabled={saving || !draft.url}>{t('librarySync.config.testConnection', 'Test connection')}</button>
           {!status.running ? (
             <button onClick={() => librarySyncStore.start()} disabled={!draft.url || !pristine}>
-              Sync now
+              {t('librarySync.config.syncNow', 'Sync now')}
             </button>
           ) : (
-            <button onClick={() => librarySyncStore.stop()}>Cancel sync</button>
+            <button onClick={() => librarySyncStore.stop()}>{t('librarySync.config.cancelSync', 'Cancel sync')}</button>
           )}
           {testResult && (
             <span style={{ fontSize: 12, color: testResult.startsWith('OK') ? '#393' : testResult.startsWith('Testing') ? '#888' : '#c33' }}>
@@ -298,6 +303,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 // ---- 2. Live progress card --------------------------------------------------
 
 function SyncProgressCard() {
+  const t = useT();
   const { status } = useLibrarySync();
   const pct = status.files_total > 0 ? Math.round((status.files_done / status.files_total) * 100) : 0;
   const bytePct = status.bytes_total > 0 ? Math.round((status.bytes_done / status.bytes_total) * 100) : 0;
@@ -309,18 +315,18 @@ function SyncProgressCard() {
     <div className="settings-section">
       <div className="settings-section-body">
         <h3 style={{ margin: '0 0 8px' }}>
-          Sync progress
-          {status.running && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>● running</span>}
-          {!status.running && status.phase === 'error' && <span style={{ marginLeft: 8, fontSize: 12, color: '#c33' }}>✕ failed</span>}
-          {!status.running && status.phase === 'done' && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>✓ done</span>}
-          {!status.running && status.phase === 'cancelled' && <span style={{ marginLeft: 8, fontSize: 12, color: '#888' }}>○ cancelled</span>}
+          {t('librarySync.progress.title', 'Sync progress')}
+          {status.running && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>{t('librarySync.progress.running', '● running')}</span>}
+          {!status.running && status.phase === 'error' && <span style={{ marginLeft: 8, fontSize: 12, color: '#c33' }}>{t('librarySync.progress.failed', '✕ failed')}</span>}
+          {!status.running && status.phase === 'done' && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>{t('librarySync.progress.done', '✓ done')}</span>}
+          {!status.running && status.phase === 'cancelled' && <span style={{ marginLeft: 8, fontSize: 12, color: '#888' }}>{t('librarySync.progress.cancelled', '○ cancelled')}</span>}
         </h3>
 
         {showLive && (
           <>
-            <DetailRow label="phase" value={status.phase} />
-            <DetailRow label="description" value={status.description || '—'} />
-            <DetailRow label="files" value={
+            <DetailRow label={t('librarySync.progress.phaseLabel', 'phase')} value={status.phase} />
+            <DetailRow label={t('librarySync.progress.descriptionLabel', 'description')} value={status.description || '—'} />
+            <DetailRow label={t('librarySync.progress.filesLabel', 'files')} value={
               status.files_total > 0
                 ? `${fmtNum(status.files_done)} / ${fmtNum(status.files_total)} (${pct}%)`
                 : fmtNum(status.files_done)
@@ -328,24 +334,24 @@ function SyncProgressCard() {
             {status.files_total > 0 && <Bar value={pct} />}
             {status.bytes_total > 0 && (
               <>
-                <DetailRow label="bytes" value={`${fmtBytes(status.bytes_done)} / ${fmtBytes(status.bytes_total)} (${bytePct}%)`} />
+                <DetailRow label={t('librarySync.progress.bytesLabel', 'bytes')} value={`${fmtBytes(status.bytes_done)} / ${fmtBytes(status.bytes_total)} (${bytePct}%)`} />
                 <Bar value={bytePct} />
               </>
             )}
-            {status.current_file && <DetailRow label="current" value={status.current_file} />}
-            <DetailRow label="errors" value={fmtNum(status.errors)} />
-            <DetailRow label="started" value={fmtTime(status.started_at_iso)} />
+            {status.current_file && <DetailRow label={t('librarySync.progress.currentLabel', 'current')} value={status.current_file} />}
+            <DetailRow label={t('librarySync.progress.errorsLabel', 'errors')} value={fmtNum(status.errors)} />
+            <DetailRow label={t('librarySync.progress.startedLabel', 'started')} value={fmtTime(status.started_at_iso)} />
           </>
         )}
 
         {ranBefore && (
           <div style={{ marginTop: showLive ? 12 : 0, paddingTop: showLive ? 8 : 0, borderTop: showLive ? '1px solid var(--border-color, #333)' : 'none' }}>
-            <DetailRow label="last run" value={fmtTime(status.last_run_at_iso)} />
-            <DetailRow label="last files" value={fmtNum(status.last_run_files)} />
-            <DetailRow label="last bytes" value={fmtBytes(status.last_run_bytes)} />
-            <DetailRow label="last exit" value={status.last_run_exit === undefined ? '—' : String(status.last_run_exit)} />
-            {status.last_run_message && <DetailRow label="last message" value={status.last_run_message} />}
-            {status.next_run_at_iso && <DetailRow label="next run" value={fmtTime(status.next_run_at_iso)} />}
+            <DetailRow label={t('librarySync.progress.lastRunLabel', 'last run')} value={fmtTime(status.last_run_at_iso)} />
+            <DetailRow label={t('librarySync.progress.lastFilesLabel', 'last files')} value={fmtNum(status.last_run_files)} />
+            <DetailRow label={t('librarySync.progress.lastBytesLabel', 'last bytes')} value={fmtBytes(status.last_run_bytes)} />
+            <DetailRow label={t('librarySync.progress.lastExitLabel', 'last exit')} value={status.last_run_exit === undefined ? '—' : String(status.last_run_exit)} />
+            {status.last_run_message && <DetailRow label={t('librarySync.progress.lastMessageLabel', 'last message')} value={status.last_run_message} />}
+            {status.next_run_at_iso && <DetailRow label={t('librarySync.progress.nextRunLabel', 'next run')} value={fmtTime(status.next_run_at_iso)} />}
           </div>
         )}
       </div>
@@ -373,6 +379,7 @@ function Bar({ value }: { value: number }) {
 // ---- 2b. Recent errors -----------------------------------------------------
 
 function SyncErrorsCard() {
+  const t = useT();
   const { status } = useLibrarySync();
   const errs = status.recent_errors || [];
   if (errs.length === 0 && status.errors === 0) return null;
@@ -381,14 +388,14 @@ function SyncErrorsCard() {
     <div className="settings-section">
       <div className="settings-section-body">
         <h3 style={{ margin: '0 0 8px' }}>
-          Recent sync errors
+          {t('librarySync.errors.title', 'Recent sync errors')}
           <span style={{ marginLeft: 8, fontSize: 12, color: '#c33' }}>
-            {status.errors > 0 ? `${status.errors} total` : ''}
+            {status.errors > 0 ? t('librarySync.errors.totalBadge', '{n} total', { n: status.errors }) : ''}
           </span>
         </h3>
         {errs.length === 0 ? (
           <div style={{ fontSize: 12, color: '#888' }}>
-            ({status.errors} earlier — buffer cleared on next run)
+            {t('librarySync.errors.earlierOnly', '({n} earlier — buffer cleared on next run)', { n: status.errors })}
           </div>
         ) : (
           <div style={{
@@ -413,7 +420,7 @@ function SyncErrorsCard() {
           </div>
         )}
         <div style={{ fontSize: 11, color: '#666', marginTop: 6 }}>
-          Showing last {errs.length} of {status.errors}. Full log: <code>docker logs boardripper</code> on the NAS.
+          {t('librarySync.errors.showingLastPrefix', 'Showing last {shown} of {total}. Full log:', { shown: errs.length, total: status.errors })} <code>docker logs boardripper</code> {t('librarySync.errors.showingLastSuffix', 'on the NAS.')}
         </div>
       </div>
     </div>
@@ -423,6 +430,7 @@ function SyncErrorsCard() {
 // ---- 3. Indexing status (read-only mirror of databank scan) -----------------
 
 function IndexingStatusCard() {
+  const t = useT();
   const { scanStatus } = useDatabank();
   if (!scanStatus) return null;
   const running = scanStatus.running;
@@ -431,22 +439,22 @@ function IndexingStatusCard() {
     <div className="settings-section">
       <div className="settings-section-body">
         <h3 style={{ margin: '0 0 8px' }}>
-          Indexing
-          {running && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>● scanning</span>}
-          {!running && <span style={{ marginLeft: 8, fontSize: 12, color: '#888' }}>○ idle</span>}
+          {t('librarySync.indexing.title', 'Indexing')}
+          {running && <span style={{ marginLeft: 8, fontSize: 12, color: '#393' }}>{t('librarySync.indexing.scanning', '● scanning')}</span>}
+          {!running && <span style={{ marginLeft: 8, fontSize: 12, color: '#888' }}>{t('librarySync.indexing.idle', '○ idle')}</span>}
         </h3>
         {running && (
           <>
-            <DetailRow label="phase" value={scanStatus.phase || '—'} />
-            <DetailRow label="files" value={`${fmtNum(scanStatus.scanned)} / ${fmtNum(scanStatus.total)}`} />
-            <DetailRow label="added" value={fmtNum(scanStatus.added)} />
-            <DetailRow label="updated" value={fmtNum(scanStatus.updated)} />
-            <DetailRow label="errors" value={fmtNum(scanStatus.errors)} />
-            {scanStatus.last_file && <DetailRow label="current" value={scanStatus.last_file} />}
+            <DetailRow label={t('librarySync.progress.phaseLabel', 'phase')} value={scanStatus.phase || '—'} />
+            <DetailRow label={t('librarySync.progress.filesLabel', 'files')} value={`${fmtNum(scanStatus.scanned)} / ${fmtNum(scanStatus.total)}`} />
+            <DetailRow label={t('librarySync.indexing.addedLabel', 'added')} value={fmtNum(scanStatus.added)} />
+            <DetailRow label={t('librarySync.indexing.updatedLabel', 'updated')} value={fmtNum(scanStatus.updated)} />
+            <DetailRow label={t('librarySync.progress.errorsLabel', 'errors')} value={fmtNum(scanStatus.errors)} />
+            {scanStatus.last_file && <DetailRow label={t('librarySync.progress.currentLabel', 'current')} value={scanStatus.last_file} />}
           </>
         )}
         {!running && scanStatus.completed_at && (
-          <DetailRow label="last completed" value={fmtTime(scanStatus.completed_at)} />
+          <DetailRow label={t('librarySync.indexing.lastCompletedLabel', 'last completed')} value={fmtTime(scanStatus.completed_at)} />
         )}
       </div>
     </div>
@@ -460,36 +468,35 @@ function IndexingStatusCard() {
  *  updateStore plus a manual "Check now" and the only discoverable mention
  *  of the drop-to-update recovery path outside a mid-drag overlay. */
 export function SoftwareUpdateSection() {
+  const t = useT();
   const update = useUpdateStore();
   const [checking, setChecking] = useState(false);
   if (!update.state) return null;
   const has = update.state.has_update;
-  const summary = has ? 'update available' : update.state.current_version;
+  const summary = has ? t('librarySync.update.summaryAvailable', 'update available') : update.state.current_version;
   const handleCheck = async () => {
     if (checking) return;
     setChecking(true);
     try { await updateStore.check(); } finally { setChecking(false); }
   };
   return (
-    <StandaloneCollapsibleSection title="Software update" summary={summary}
+    <StandaloneCollapsibleSection title={t('librarySync.update.title', 'Software update')} summary={summary}
       storageKey="software-update" searchSectionId="updates">
       <div style={{ marginBottom: 8 }}>
-        {has && <span style={{ fontSize: 12, color: '#c80' }}>● update available</span>}
-        {!has && update.state.current_version !== 'dev' && <span style={{ fontSize: 12, color: '#393' }}>● up to date</span>}
+        {has && <span style={{ fontSize: 12, color: '#c80' }}>{t('librarySync.update.badgeAvailable', '● update available')}</span>}
+        {!has && update.state.current_version !== 'dev' && <span style={{ fontSize: 12, color: '#393' }}>{t('librarySync.update.badgeUpToDate', '● up to date')}</span>}
       </div>
-      <DetailRow label="current version" value={update.state.current_version} />
-      {update.state.latest_version && <DetailRow label="latest version" value={update.state.latest_version} />}
-      <DetailRow label="last checked" value={fmtTime(update.state.checked_at)} />
-      {update.state.error && <DetailRow label="error" value={update.state.error} />}
+      <DetailRow label={t('librarySync.update.currentVersionLabel', 'current version')} value={update.state.current_version} />
+      {update.state.latest_version && <DetailRow label={t('librarySync.update.latestVersionLabel', 'latest version')} value={update.state.latest_version} />}
+      <DetailRow label={t('librarySync.update.lastCheckedLabel', 'last checked')} value={fmtTime(update.state.checked_at)} />
+      {update.state.error && <DetailRow label={t('librarySync.update.errorLabel', 'error')} value={update.state.error} />}
       <div style={{ marginTop: 8 }}>
         <button className="settings-action-btn" onClick={handleCheck} disabled={checking}>
-          {checking ? 'Checking…' : 'Check now'}
+          {checking ? t('librarySync.update.checking', 'Checking…') : t('librarySync.update.checkNow', 'Check now')}
         </button>
       </div>
       <p className="settings-hint" style={{ marginTop: 8 }}>
-        Recovery: if the app can&apos;t reach the update servers, download the signed
-        update bundle (<code>boardripper-update-v*.tar</code>) on another machine and
-        drag it onto this window — it verifies and installs offline.
+        {t('librarySync.update.recoveryPrefix', "Recovery: if the app can't reach the update servers, download the signed update bundle (")}<code>boardripper-update-v*.tar</code>{t('librarySync.update.recoverySuffix', ') on another machine and drag it onto this window — it verifies and installs offline.')}
       </p>
     </StandaloneCollapsibleSection>
   );
